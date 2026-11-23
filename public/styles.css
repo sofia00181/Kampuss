@@ -1,0 +1,168 @@
+/* styles.css - estilos de Kampuss */
+
+/* Colores y medidas en un solo lugar: si quieres cambiar el look, empieza aqui. */
+:root {
+  --acento: #9b1c31;
+  --acento-oscuro: #7a1526;
+  --texto: #1f2430;
+  --texto-suave: #5b6272;
+  --fondo: #f4f5f7;
+  --superficie: #ffffff;
+  --borde: #d9dce3;
+  --error: #b42318;
+  --radio: 10px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--texto);
+  background: var(--fondo);
+  line-height: 1.5;
+}
+
+[hidden] { display: none !important; }
+
+/* ---------- Ingreso ---------- */
+.centro {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.tarjeta {
+  width: 100%;
+  max-width: 380px;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  padding: 32px 28px;
+  box-shadow: 0 6px 24px rgba(31, 36, 48, 0.08);
+}
+
+.marca {
+  margin: 0;
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: var(--acento);
+  letter-spacing: 0.5px;
+}
+
+.subtitulo {
+  margin: 4px 0 24px;
+  color: var(--texto-suave);
+}
+
+label {
+  display: block;
+  margin: 14px 0 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: #fff;
+}
+
+input:focus {
+  outline: 2px solid var(--acento);
+  outline-offset: 1px;
+  border-color: var(--acento);
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+button[type="submit"] {
+  width: 100%;
+  margin-top: 22px;
+  padding: 11px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--acento);
+  border: 0;
+  border-radius: 8px;
+}
+
+button[type="submit"]:hover { background: var(--acento-oscuro); }
+button:disabled { opacity: 0.6; cursor: wait; }
+
+.mensaje {
+  min-height: 1.4em;
+  margin: 12px 0 0;
+  font-size: 0.9rem;
+  color: var(--error);
+}
+
+/* ---------- Panel ---------- */
+.barra {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 24px;
+  background: var(--superficie);
+  border-bottom: 1px solid var(--borde);
+}
+
+.barra .marca { font-size: 1.3rem; }
+.quien { margin-left: auto; color: var(--texto-suave); font-size: 0.95rem; }
+
+.secundario {
+  padding: 7px 14px;
+  background: transparent;
+  color: var(--acento);
+  border: 1px solid var(--acento);
+  border-radius: 8px;
+}
+
+.secundario:hover { background: #f8e9ec; }
+
+.contenido {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 32px 24px;
+}
+
+.contenido h2 { margin: 0 0 4px; }
+.contenido h3 { margin: 32px 0 12px; }
+.contenido .subtitulo { margin-bottom: 0; }
+
+.roles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.roles li {
+  padding: 12px 16px;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+}
+
+.roles li.actual {
+  border-color: var(--acento);
+  box-shadow: inset 4px 0 0 var(--acento);
+}
+
+.roles strong { text-transform: capitalize; }
+
+/* ---------- Pantallas pequenas ---------- */
+@media (max-width: 520px) {
+  .barra { flex-wrap: wrap; padding: 12px 16px; }
+  .quien { order: 3; width: 100%; margin-left: 0; }
+  .tarjeta { padding: 24px 20px; }
+  .contenido { padding: 24px 16px; }
+}

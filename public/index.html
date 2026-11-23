@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kampuss</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Vista 1: ingreso -->
+  <main id="vista-login" class="centro">
+    <section class="tarjeta">
+      <h1 class="marca">Kampuss</h1>
+      <p class="subtitulo">Gestión de semilleros de investigación</p>
+
+      <form id="form-login">
+        <label for="email">Correo</label>
+        <input id="email" type="email" required autocomplete="username">
+
+        <label for="clave">Clave</label>
+        <input id="clave" type="password" required autocomplete="current-password">
+
+        <button type="submit" id="btn-ingresar">Ingresar</button>
+        <p id="mensaje" class="mensaje" role="alert"></p>
+      </form>
+    </section>
+  </main>
+
+  <!-- Vista 2: panel (se muestra al iniciar sesión) -->
+  <div id="vista-panel" hidden>
+    <header class="barra">
+      <span class="marca">Kampuss</span>
+      <span id="quien" class="quien"></span>
+      <button id="btn-salir" class="secundario" type="button">Salir</button>
+    </header>
+
+    <main class="contenido">
+      <h2 id="saludo"></h2>
+      <p id="descripcion-rol" class="subtitulo"></p>
+
+      <h3>Roles de la plataforma</h3>
+      <ul id="lista-roles" class="roles"></ul>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
