@@ -35,15 +35,159 @@
       <button id="btn-salir" class="secundario" type="button">Salir</button>
     </header>
 
-    <main class="contenido">
-      <h2 id="saludo"></h2>
-      <p id="descripcion-rol" class="subtitulo"></p>
+    <nav class="pestanas" aria-label="Secciones">
+      <button type="button" class="pestana" data-vista="inicio">Inicio</button>
+      <button type="button" class="pestana" data-vista="usuarios" id="tab-usuarios">Usuarios</button>
+      <button type="button" class="pestana" data-vista="grupos">Líneas y grupos</button>
+      <button type="button" class="pestana" data-vista="semilleros">Semilleros</button>
+      <button type="button" class="pestana" data-vista="proyectos">Proyectos</button>
+    </nav>
 
-      <h3>Roles de la plataforma</h3>
-      <ul id="lista-roles" class="roles"></ul>
+    <main class="contenido">
+
+      <!-- Inicio -->
+      <section id="sec-inicio">
+        <h2 id="saludo"></h2>
+        <p id="descripcion-rol" class="subtitulo"></p>
+        <h3>Roles de la plataforma</h3>
+        <ul id="lista-roles" class="roles"></ul>
+      </section>
+
+      <!-- Usuarios -->
+      <section id="sec-usuarios" hidden>
+        <h2>Usuarios</h2>
+        <p class="subtitulo">Solo puedes crear cuentas de un rol inferior al tuyo.</p>
+        <form id="form-usuario" class="formulario">
+          <div class="fila">
+            <div><label for="u-nombre">Nombre</label><input id="u-nombre" required></div>
+            <div><label for="u-apellido">Apellido</label><input id="u-apellido" required></div>
+          </div>
+          <label for="u-email">Correo</label>
+          <input id="u-email" type="email" required>
+          <div class="fila">
+            <div><label for="u-clave">Clave (mínimo 8)</label><input id="u-clave" type="password" minlength="8" required autocomplete="new-password"></div>
+            <div><label for="u-rol">Rol</label><select id="u-rol" required></select></div>
+          </div>
+          <button type="submit">Crear usuario</button>
+          <p id="aviso-usuario" class="aviso" role="alert"></p>
+        </form>
+        <h3>Cuentas activas</h3>
+        <div id="tabla-usuarios"></div>
+      </section>
+
+      <!-- Líneas y grupos -->
+      <section id="sec-grupos" hidden>
+        <h2>Líneas y grupos de investigación</h2>
+        <div id="bloque-admin-grupos">
+          <p class="subtitulo">Solo el administrador crea líneas y grupos.</p>
+          <form id="form-linea" class="formulario">
+            <label for="l-nombre">Nueva línea de investigación</label>
+            <input id="l-nombre" required>
+            <button type="submit">Crear línea</button>
+            <p id="aviso-linea" class="aviso" role="alert"></p>
+          </form>
+          <form id="form-grupo" class="formulario">
+            <label for="g-nombre">Nuevo grupo de investigación</label>
+            <input id="g-nombre" required>
+            <label for="g-linea">Línea</label>
+            <select id="g-linea" required></select>
+            <button type="submit">Crear grupo</button>
+            <p id="aviso-grupo" class="aviso" role="alert"></p>
+          </form>
+        </div>
+        <h3>Líneas</h3>
+        <div id="tabla-lineas"></div>
+        <h3>Grupos</h3>
+        <div id="tabla-grupos"></div>
+      </section>
+
+      <!-- Semilleros -->
+      <section id="sec-semilleros" hidden>
+        <h2>Semilleros</h2>
+        <div id="bloque-crear-semillero">
+          <p id="nota-semillero" class="subtitulo"></p>
+          <form id="form-semillero" class="formulario">
+            <label for="s-nombre">Nombre del semillero</label>
+            <input id="s-nombre" required minlength="3">
+            <div class="fila">
+              <div>
+                <label for="s-tipo">Tipo</label>
+                <select id="s-tipo" required>
+                  <option value="exploracion">Exploración</option>
+                  <option value="profundizacion">Profundización</option>
+                </select>
+              </div>
+              <div>
+                <label for="s-grupo">Grupo (opcional)</label>
+                <select id="s-grupo"></select>
+              </div>
+            </div>
+            <div id="fila-lider">
+              <label for="s-lider">Líder (docente)</label>
+              <select id="s-lider"></select>
+            </div>
+            <label for="s-objetivo">Objetivo</label>
+            <textarea id="s-objetivo" rows="3" required maxlength="500"></textarea>
+            <button type="submit">Crear semillero</button>
+            <p id="aviso-semillero" class="aviso" role="alert"></p>
+          </form>
+        </div>
+        <h3>Semilleros activos</h3>
+        <div id="tabla-semilleros"></div>
+      </section>
+
+      <!-- Proyectos -->
+      <section id="sec-proyectos" hidden>
+        <h2>Proyectos de investigación</h2>
+        <div id="bloque-crear-proyecto">
+          <p id="nota-proyecto" class="subtitulo"></p>
+
+          <form id="form-proyecto" class="formulario">
+            <label for="p-nombre">Nombre del proyecto</label>
+            <input id="p-nombre" required>
+            <label for="p-descripcion">Descripción (opcional)</label>
+            <textarea id="p-descripcion" rows="2" maxlength="500"></textarea>
+            <div class="fila">
+              <div><label for="p-grupo">Grupo</label><select id="p-grupo" required></select></div>
+              <div><label for="p-fecha">Fecha de inicio</label><input id="p-fecha" type="date" required></div>
+            </div>
+            <div class="fila">
+              <div id="fila-responsable"><label for="p-responsable">Responsable (docente)</label><select id="p-responsable"></select></div>
+              <div><label for="p-semillero">Semillero (opcional)</label><select id="p-semillero"></select></div>
+            </div>
+            <button type="submit">Crear proyecto</button>
+            <p id="aviso-proyecto" class="aviso" role="alert"></p>
+          </form>
+
+          <form id="form-asignar" class="formulario">
+            <label for="a-proyecto">Asignar un proyecto a un semillero</label>
+            <div class="fila">
+              <select id="a-proyecto" required></select>
+              <select id="a-semillero" required></select>
+            </div>
+            <button type="submit">Asignar</button>
+            <p id="aviso-asignar" class="aviso" role="alert"></p>
+          </form>
+
+          <form id="form-coinv" class="formulario">
+            <label for="c-proyecto">Agregar un coinvestigador a un proyecto</label>
+            <div class="fila">
+              <select id="c-proyecto" required></select>
+              <select id="c-usuario" required></select>
+            </div>
+            <button type="submit">Agregar</button>
+            <p id="aviso-coinv" class="aviso" role="alert"></p>
+          </form>
+        </div>
+        <h3>Proyectos activos</h3>
+        <div id="tabla-proyectos"></div>
+      </section>
+
     </main>
   </div>
 
   <script src="app.js"></script>
+  <script src="proyectos.js"></script>
+  <script src="perfil.js"></script>
 </body>
 </html>
