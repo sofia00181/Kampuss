@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kampuss</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#1e1810">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -11,6 +13,7 @@
   <!-- Vista 1: ingreso -->
   <main id="vista-login" class="centro">
     <section class="tarjeta">
+      <img class="sello" src="logo.svg" alt="Logo de Kampuss" width="84" height="84">
       <h1 class="marca">Kampuss</h1>
       <p class="subtitulo">Gestión de semilleros de investigación</p>
 
@@ -30,7 +33,7 @@
   <!-- Vista 2: panel (se muestra al iniciar sesión) -->
   <div id="vista-panel" hidden>
     <header class="barra">
-      <span class="marca">Kampuss</span>
+      <span class="marca"><img class="sello-mini" src="logo.svg" alt="" width="34" height="34">Kampuss</span>
       <span id="quien" class="quien"></span>
       <button id="btn-salir" class="secundario" type="button">Salir</button>
     </header>

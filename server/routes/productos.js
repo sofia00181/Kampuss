@@ -6,6 +6,7 @@ import { requiereLogin } from '../middleware/auth.js';
 import { responderError } from '../errores.js';
 import { registrar } from '../bitacora.js';
 
+
 const router = Router();
 router.use(requiereLogin); // todo lo de este archivo exige sesion
 

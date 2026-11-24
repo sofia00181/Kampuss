@@ -1,54 +1,110 @@
-/* styles.css - estilos de Kampuss */
+/* styles.css - estilos de Kampuss (versión dorada) */
 
-/* Colores y medidas en un solo lugar: si quieres cambiar el look, empieza aqui. */
+/* ==========================================================================
+   1. Colores, letras y medidas en un solo lugar.
+   Si quieres cambiar el aspecto de todo el sistema, empieza aquí.
+   ========================================================================== */
 :root {
-  --acento: #9b1c31;
-  --acento-oscuro: #7a1526;
-  --texto: #1f2430;
-  --texto-suave: #5b6272;
-  --fondo: #f4f5f7;
-  --superficie: #ffffff;
-  --borde: #d9dce3;
-  --error: #b42318;
-  --radio: 10px;
+  /* Los dorados */
+  --oro: #b8892b;          /* dorado principal: líneas, subrayados */
+  --oro-medio: #c9a03e;    /* dorado de los botones */
+  --oro-claro: #e2c46f;    /* dorado que se ve bien sobre fondo oscuro */
+  --oro-oscuro: #7a5712;   /* dorado para texto sobre fondo claro (se lee bien) */
+
+  /* Los oscuros y los claros */
+  --tinta: #1e1810;        /* café casi negro: barra superior y fondo del ingreso */
+  --marfil: #faf8f3;       /* fondo de tarjetas, formularios y tablas */
+  --champana: #f3efe4;     /* fondo de la página */
+
+  /* Textos y bordes */
+  --texto: #231d14;
+  --texto-suave: #6b6252;
+  --borde: #e3dcc8;        /* líneas decorativas, suaves */
+  --borde-campo: #9f9377;  /* borde de las cajas de escribir: más fuerte para que se vean */
+
+  /* Mensajes */
+  --error: #a3262a;
+  --bien: #2f6b3a;
+
+  /* Medidas y letras */
+  --radio: 6px;
+  --serif: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --sans: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+
+  /* Efecto "hoja de oro": claro arriba a la izquierda, oscuro abajo a la derecha */
+  --lamina: linear-gradient(135deg, #e8cd7c 0%, #c9a03e 52%, #a47a22 100%);
 }
 
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--sans);
   color: var(--texto);
-  background: var(--fondo);
-  line-height: 1.5;
+  background: var(--champana);
+  line-height: 1.55;
 }
 
+/* Cualquier elemento con el atributo hidden se oculta del todo.
+   Es lo que permite alternar entre el ingreso, el panel y las secciones. */
 [hidden] { display: none !important; }
 
-/* ---------- Ingreso ---------- */
+/* Al seleccionar texto con el mouse, se pinta de dorado */
+::selection { background: var(--oro-claro); color: var(--tinta); }
+
+/* ==========================================================================
+   2. Ingreso: una tarjeta enmarcada, como un diploma, sobre fondo oscuro
+   ========================================================================== */
 .centro {
   min-height: 100vh;
   display: grid;
   place-items: center;
   padding: 16px;
+  /* Un resplandor dorado arriba, sobre el café oscuro */
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 0%, rgba(201, 160, 62, 0.30), transparent 70%),
+    var(--tinta);
 }
 
 .tarjeta {
+  position: relative;
   width: 100%;
-  max-width: 380px;
-  background: var(--superficie);
-  border: 1px solid var(--borde);
+  max-width: 400px;
+  padding: 40px 32px 32px;
+  background: var(--marfil);
+  border: 1px solid var(--oro);
   border-radius: var(--radio);
-  padding: 32px 28px;
-  box-shadow: 0 6px 24px rgba(31, 36, 48, 0.08);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
 }
 
+/* El segundo marco, más fino y por dentro, que da el aspecto de diploma.
+   pointer-events: none hace que no estorbe al hacer clic. */
+.tarjeta::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid var(--oro-claro);
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+/* El logo grande del ingreso */
+.sello {
+  display: block;
+  width: 84px;
+  height: 84px;
+  margin: 0 auto 14px;
+  filter: drop-shadow(0 3px 6px rgba(90, 60, 10, 0.35));
+}
+
+/* El nombre Kampuss (en el ingreso y en la barra superior) */
 .marca {
   margin: 0;
-  font-size: 1.8rem;
-  font-weight: 700;
-  color: var(--acento);
-  letter-spacing: 0.5px;
+  font-family: var(--serif);
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--tinta);
 }
 
 .subtitulo {
@@ -56,6 +112,14 @@ body {
   color: var(--texto-suave);
 }
 
+/* Solo en el ingreso: nombre y frase centrados, la frase en cursiva con letra serif */
+.tarjeta .marca,
+.tarjeta .subtitulo { text-align: center; }
+.tarjeta .subtitulo { font-family: var(--serif); font-style: italic; font-size: 1.05rem; }
+
+/* ==========================================================================
+   3. Formularios: etiquetas, cajas y botones
+   ========================================================================== */
 label {
   display: block;
   margin: 14px 0 6px;
@@ -63,19 +127,25 @@ label {
   font-weight: 600;
 }
 
-input {
+input,
+select,
+textarea {
   width: 100%;
   padding: 10px 12px;
   font: inherit;
-  border: 1px solid var(--borde);
-  border-radius: 8px;
+  color: var(--texto);
   background: #fff;
+  border: 1px solid var(--borde-campo);
+  border-radius: var(--radio);
 }
 
-input:focus {
-  outline: 2px solid var(--acento);
+/* Cuando haces clic o llegas con el teclado a una caja, se marca con un contorno dorado oscuro */
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid var(--oro-oscuro);
   outline-offset: 1px;
-  border-color: var(--acento);
+  border-color: var(--oro-oscuro);
 }
 
 button {
@@ -83,20 +153,32 @@ button {
   cursor: pointer;
 }
 
+/* Contorno visible al llegar a un botón con la tecla Tab */
+button:focus-visible {
+  outline: 2px solid var(--oro-oscuro);
+  outline-offset: 2px;
+}
+
+/* El botón principal: hoja de oro con letra oscura */
 button[type="submit"] {
   width: 100%;
   margin-top: 22px;
   padding: 11px;
   font-weight: 600;
-  color: #fff;
-  background: var(--acento);
+  letter-spacing: 0.02em;
+  color: var(--tinta);
+  background: var(--lamina);
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radio);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 1px 3px rgba(80, 55, 8, 0.35);
+  transition: filter 0.15s;
 }
 
-button[type="submit"]:hover { background: var(--acento-oscuro); }
+button[type="submit"]:hover { filter: brightness(1.07); }
+button[type="submit"]:active { transform: translateY(1px); }
 button:disabled { opacity: 0.6; cursor: wait; }
 
+/* Mensaje de error debajo del formulario de ingreso */
 .mensaje {
   min-height: 1.4em;
   margin: 12px 0 0;
@@ -104,39 +186,124 @@ button:disabled { opacity: 0.6; cursor: wait; }
   color: var(--error);
 }
 
-/* ---------- Panel ---------- */
+/* ==========================================================================
+   4. Panel: barra superior oscura con línea dorada
+   ========================================================================== */
 .barra {
   display: flex;
   align-items: center;
   gap: 16px;
   padding: 12px 24px;
-  background: var(--superficie);
-  border-bottom: 1px solid var(--borde);
+  background: var(--tinta);
+  border-bottom: 1px solid var(--oro);
 }
 
-.barra .marca { font-size: 1.3rem; }
-.quien { margin-left: auto; color: var(--texto-suave); font-size: 0.95rem; }
+/* La marca dentro de la barra: logo pequeño + nombre en dorado claro */
+.barra .marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.4rem;
+  color: var(--oro-claro);
+}
 
+.sello-mini {
+  width: 34px;
+  height: 34px;
+}
+
+.quien {
+  margin-left: auto;
+  font-size: 0.95rem;
+  color: #d8cdb0;
+}
+
+/* El botón Salir: borde dorado, fondo transparente */
 .secundario {
-  padding: 7px 14px;
+  padding: 7px 16px;
+  color: var(--oro-claro);
   background: transparent;
-  color: var(--acento);
-  border: 1px solid var(--acento);
-  border-radius: 8px;
+  border: 1px solid var(--oro);
+  border-radius: var(--radio);
+  transition: background 0.15s;
 }
 
-.secundario:hover { background: #f8e9ec; }
+.secundario:hover { background: rgba(226, 196, 111, 0.14); }
+.barra button:focus-visible { outline-color: var(--oro-claro); }
 
+/* ==========================================================================
+   5. Pestañas
+   ========================================================================== */
+.pestanas {
+  display: flex;
+  gap: 4px;
+  padding: 0 24px;
+  background: var(--marfil);
+  border-bottom: 1px solid var(--borde);
+  overflow-x: auto;
+}
+
+.pestana {
+  padding: 14px 16px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--texto-suave);
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+}
+
+.pestana:hover { color: var(--oro-oscuro); }
+
+/* El contorno del teclado va por dentro, para que la barra con desplazamiento no lo recorte */
+.pestana:focus-visible { outline-offset: -3px; }
+
+/* La pestaña donde estás: letra oscura y subrayado dorado */
+.pestana.activa {
+  font-weight: 600;
+  color: var(--tinta);
+  border-bottom-color: var(--oro);
+}
+
+/* ==========================================================================
+   6. Contenido de cada sección
+   ========================================================================== */
 .contenido {
-  max-width: 760px;
+  max-width: 920px;
   margin: 0 auto;
-  padding: 32px 24px;
+  padding: 40px 24px;
 }
 
-.contenido h2 { margin: 0 0 4px; }
-.contenido h3 { margin: 32px 0 12px; }
+/* Títulos con letra serif. Debajo del título principal, una rayita dorada. */
+.contenido h2 {
+  margin: 0 0 4px;
+  font-family: var(--serif);
+  font-size: 1.9rem;
+  font-weight: 600;
+  color: var(--tinta);
+}
+
+.contenido h2::after {
+  content: "";
+  display: block;
+  width: 44px;
+  height: 3px;
+  margin: 10px 0 12px;
+  background: var(--lamina);
+  border-radius: 2px;
+}
+
+.contenido h3 {
+  margin: 36px 0 12px;
+  font-family: var(--serif);
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--tinta);
+}
+
 .contenido .subtitulo { margin-bottom: 0; }
 
+/* Lista de roles de la pantalla de inicio */
 .roles {
   list-style: none;
   margin: 0;
@@ -146,80 +313,50 @@ button:disabled { opacity: 0.6; cursor: wait; }
 }
 
 .roles li {
-  padding: 12px 16px;
-  background: var(--superficie);
-  border: 1px solid var(--borde);
-  border-radius: 8px;
-}
-
-.roles li.actual {
-  border-color: var(--acento);
-  box-shadow: inset 4px 0 0 var(--acento);
-}
-
-.roles strong { text-transform: capitalize; }
-
-/* ---------- Pantallas pequenas ---------- */
-@media (max-width: 520px) {
-  .barra { flex-wrap: wrap; padding: 12px 16px; }
-  .quien { order: 3; width: 100%; margin-left: 0; }
-  .tarjeta { padding: 24px 20px; }
-  .contenido { padding: 24px 16px; }
-}
-
-/* ---------- Pestanas y formularios del panel ---------- */
-.pestanas {
-  display: flex;
-  gap: 4px;
-  padding: 0 24px;
-  background: var(--superficie);
-  border-bottom: 1px solid var(--borde);
-  overflow-x: auto;
-}
-
-.pestana {
-  padding: 12px 16px;
-  background: transparent;
-  color: var(--texto-suave);
-  border: 0;
-  border-bottom: 3px solid transparent;
-  white-space: nowrap;
-}
-
-.pestana:hover { color: var(--acento); }
-.pestana.activa { color: var(--acento); font-weight: 600; border-bottom-color: var(--acento); }
-
-.formulario {
-  margin: 16px 0 8px;
-  padding: 20px;
-  background: var(--superficie);
+  padding: 14px 18px;
+  background: var(--marfil);
   border: 1px solid var(--borde);
   border-radius: var(--radio);
 }
 
+/* Tu rol: borde dorado, franja dorada a la izquierda y un fondo dorado muy suave */
+.roles li.actual {
+  background: #fbf3dc;
+  border-color: var(--oro);
+  box-shadow: inset 4px 0 0 var(--oro);
+}
+
+.roles strong { text-transform: capitalize; }
+
+/* Cada formulario del panel: tarjeta marfil con una línea dorada arriba */
+.formulario {
+  margin: 16px 0 8px;
+  padding: 24px;
+  background: var(--marfil);
+  border: 1px solid var(--borde);
+  border-top: 2px solid var(--oro);
+  border-radius: var(--radio);
+  box-shadow: 0 1px 2px rgba(60, 40, 5, 0.06);
+}
+
 .formulario label:first-child { margin-top: 0; }
 
+/* Dos campos lado a lado */
 .fila {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
+  margin-top: 14px;
 }
 
-select, textarea {
-  width: 100%;
-  padding: 10px 12px;
-  font: inherit;
-  border: 1px solid var(--borde);
-  border-radius: 8px;
-  background: #fff;
-}
+/* La primera fila de un formulario, o la que va justo debajo de una etiqueta, no necesita ese espacio extra */
+.formulario > .fila:first-child,
+.formulario > label + .fila { margin-top: 0; }
 
-select:focus, textarea:focus {
-  outline: 2px solid var(--acento);
-  outline-offset: 1px;
-  border-color: var(--acento);
-}
+/* Un bloque suelto dentro del formulario (por ejemplo la fila del líder) también se separa del anterior */
+.formulario > div:not(.fila) { margin-top: 14px; }
 
+/* Mensaje debajo de cada formulario: rojo si falló, verde si salió bien */
 .aviso {
   min-height: 1.4em;
   margin: 12px 0 0;
@@ -227,29 +364,61 @@ select:focus, textarea:focus {
   color: var(--error);
 }
 
-.aviso.bien { color: #067647; }
+.aviso.bien { color: var(--bien); }
 
+/* Mientras no hay mensaje, el aviso no ocupa espacio */
+.aviso:empty { min-height: 0; margin: 0; }
+
+/* ==========================================================================
+   7. Tablas
+   ========================================================================== */
 .tabla {
   width: 100%;
   border-collapse: collapse;
-  background: var(--superficie);
+  background: var(--marfil);
   border: 1px solid var(--borde);
   border-radius: var(--radio);
   overflow: hidden;
   font-size: 0.95rem;
 }
 
-.tabla th, .tabla td {
-  padding: 10px 14px;
+.tabla th,
+.tabla td {
+  padding: 11px 12px;
   text-align: left;
   border-bottom: 1px solid var(--borde);
 }
 
-.tabla th { background: #f8e9ec; color: var(--acento-oscuro); font-size: 0.85rem; }
+/* Encabezado de la tabla: fondo dorado muy claro y letra serif */
+.tabla th {
+  font-family: var(--serif);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #6a4a0e;
+  background: #f1e8cc;
+}
+
+.tabla tbody tr:hover td { background: #fbf6e6; }
 .tabla tr:last-child td { border-bottom: 0; }
+
+/* Texto de "Todavia no hay registros" */
 .vacio { color: var(--texto-suave); font-style: italic; }
 
+/* ==========================================================================
+   8. Pantallas pequeñas (celular)
+   ========================================================================== */
 @media (max-width: 520px) {
-  .fila { grid-template-columns: 1fr; gap: 0; }
+  .tarjeta { padding: 32px 20px 24px; }
+  .barra { flex-wrap: wrap; padding: 12px 16px; }
+  .quien { order: 3; width: 100%; margin-left: 0; }
   .pestanas { padding: 0 8px; }
+  .contenido { padding: 28px 16px; }
+  .fila { grid-template-columns: 1fr; gap: 14px; }
+  /* Las tablas anchas se desplazan de lado dentro de su caja, en vez de ensanchar toda la página */
+  .tabla { display: block; overflow-x: auto; }
+}
+
+/* Si la persona pidió menos movimiento en su sistema, se quitan las transiciones */
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
 }
