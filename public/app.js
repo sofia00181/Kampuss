@@ -1,6 +1,7 @@
 // app.js - el centro de la pagina: sesion, elegir espacio y cambiar de pestana.
 // Los demas archivos (inicio.js, proyectos.js...) usan las funciones de este.
 
+// Atajo: $('nombre') busca en la pagina el elemento con ese id
 const $ = (id) => document.getElementById(id);
 
 // Convierte texto en texto seguro para meterlo dentro de HTML.
@@ -8,6 +9,7 @@ const esc = (t) =>
   String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ---------- Lo que se guarda mientras la pestana este abierta ----------
+// guardar, leer y borrar: usan sessionStorage, que guarda datos solo mientras la pestana este abierta
 const guardar = (k, v) => { try { sessionStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
 const leer = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } };
 const borrar = (k) => { try { sessionStorage.removeItem(k); } catch { /* nada */ } };
@@ -30,21 +32,25 @@ async function api(ruta, opciones = {}) {
   }
   return datos;
 }
+// enviarJSON hace una peticion POST (crear) y ponerJSON una PUT (cambiar); los dos mandan los datos como JSON
 const enviarJSON = (ruta, datos) => api(ruta, { method: 'POST', body: JSON.stringify(datos) });
 const ponerJSON = (ruta, datos) => api(ruta, { method: 'PUT', body: JSON.stringify(datos) });
 
 // ---------- Estado ----------
+// Variables globales que comparten todos los archivos de la pagina
 let sesion = null;      // { id, nombre, apellido, email, rol }
 let espacio = null;     // el espacio activo: { id, tipo, nombre, mi_rol, grupo_id, semillero_id, ... }
 let misEspacios = [];   // los espacios donde estoy
 let roles = [];
 
+// Funciones que responden si la persona puede hacer algo, segun su rol
 const esAdmin = () => sesion?.rol === 'administrador';
 const esLider = () => espacio?.mi_rol === 'lider'; // el administrador cuenta como lider en cualquier espacio
 const puedeCrearCuentas = () => ['monitor', 'docente', 'administrador'].includes(sesion?.rol);
 const puedeCrearEspacios = () => ['docente', 'administrador'].includes(sesion?.rol);
 
 // ---------- Utilidades de pantalla ----------
+// Muestra una de las tres pantallas (entrar, elegir espacio o panel) y esconde las otras
 function mostrar(vista) {
   $('vista-auth').hidden = vista !== 'auth';
   $('vista-espacios').hidden = vista !== 'espacios';
@@ -52,6 +58,7 @@ function mostrar(vista) {
   window.scrollTo(0, 0);
 }
 
+// Escribe un mensaje bajo un formulario: en verde si salio bien, en rojo si hubo un error
 function aviso(id, texto, bien = false) {
   $(id).textContent = texto;
   $(id).classList.toggle('bien', bien);
@@ -103,6 +110,7 @@ const TITULOS = {
   documentos: 'Documentos', miembros: 'Miembros', perfil: 'Mi perfil', bitacora: 'Bitácora', admin: 'Cuentas',
 };
 
+// Cambia de pestana: muestra su seccion, marca el boton activo y ejecuta la funcion que carga sus datos
 async function irA(vista) {
   document.querySelectorAll('.seccion').forEach((s) => (s.hidden = s.id !== `sec-${vista}`));
   document.querySelectorAll('.pestana').forEach((b) => b.classList.toggle('activa', b.dataset.vista === vista));
@@ -115,11 +123,13 @@ async function irA(vista) {
     alert(error.message);
   }
 }
+// Cada boton del menu llama a irA() con el nombre de su pestana
 document.querySelectorAll('.pestana').forEach((b) => b.addEventListener('click', () => irA(b.dataset.vista)));
 
 // ---------- Elegir espacio ----------
 const ETIQUETA_PAPEL = { lider: 'Líder', dinamizador: 'Dinamizador', integrante: 'Integrante', apoyo: 'Apoyo', administrador: 'Administrador' };
 
+// Pantalla "Elige tu espacio": lista mis grupos y semilleros y prepara los formularios de unirme y crear
 async function abrirEspacios() {
   espacio = null;
   borrar('espacio');
@@ -157,6 +167,7 @@ async function abrirEspacios() {
   } catch { /* si falla, el formulario muestra el error al enviar */ }
 }
 
+// Entra a un espacio: lo guarda como activo, pone mis datos arriba y abre la pestana Inicio
 async function entrarEspacio(id) {
   guardar('espacio', String(id));
   try {
@@ -179,20 +190,24 @@ async function entrarEspacio(id) {
   mostrar('panel');
   irA('inicio');
 }
+// El chip de arriba a la izquierda permite volver a elegir otro espacio
 $('chip-espacio').addEventListener('click', abrirEspacios);
 
+// Formulario "Unirme con codigo": busca el espacio con ese codigo y entra
 conectarFormulario('form-unirse', 'aviso-unirse', async () => {
   const r = await enviarJSON('/espacios/unirse', { codigo: $('codigo').value.trim().toUpperCase() });
   await entrarEspacio(r.id);
   return '';
 });
 
+// Si elijo crear un grupo se ven los campos del grupo; si elijo semillero, los del semillero
 $('e-tipo').addEventListener('change', () => {
   const grupo = $('e-tipo').value === 'grupo';
   $('campos-grupo').hidden = !grupo;
   $('campos-semillero').hidden = grupo;
   $('e-objetivo').required = !grupo;
 });
+// Formulario "Crear un espacio": crea el grupo o semillero y entra a el
 conectarFormulario('form-espacio', 'aviso-espacio', async () => {
   const tipo = $('e-tipo').value;
   const datos = { tipo, nombre: $('e-nombre').value };
@@ -215,6 +230,7 @@ conectarFormulario('form-linea-espacios', 'aviso-linea-espacios', async () => {
 });
 
 // ---------- Entrar y registrarme ----------
+// Alterna entre el formulario de "Entrar" y el de "Registrarme"
 function pestanaAuth(entrar) {
   $('form-login').hidden = !entrar;
   $('form-registro').hidden = entrar;
@@ -224,6 +240,7 @@ function pestanaAuth(entrar) {
 $('tab-entrar').addEventListener('click', () => pestanaAuth(true));
 $('tab-registro').addEventListener('click', () => pestanaAuth(false));
 
+// Despues de entrar o registrarme: guarda el token, carga los roles y pasa a elegir espacio
 async function tras(token, usuario) {
   guardar('token', token);
   sesion = usuario;
@@ -231,6 +248,7 @@ async function tras(token, usuario) {
   await abrirEspacios();
 }
 
+// Formulario de "Entrar": envia correo y clave; si son correctos, abre la plataforma
 $('form-login').addEventListener('submit', async (evento) => {
   evento.preventDefault();
   $('mensaje').textContent = '';
@@ -249,6 +267,7 @@ $('form-login').addEventListener('submit', async (evento) => {
   }
 });
 
+// Formulario de "Registrarme": crea la cuenta nueva y entra directamente
 $('form-registro').addEventListener('submit', async (evento) => {
   evento.preventDefault();
   aviso('aviso-registro', '');
@@ -269,6 +288,7 @@ $('form-registro').addEventListener('submit', async (evento) => {
 });
 
 // ---------- Salir ----------
+// Cierra la sesion: borra el token y el espacio guardados y vuelve a la pantalla de entrada
 function cerrarSesion() {
   borrar('token');
   borrar('espacio');
@@ -281,6 +301,7 @@ $('btn-salir').addEventListener('click', cerrarSesion);
 $('btn-salir-espacios').addEventListener('click', cerrarSesion);
 
 // ---------- Al abrir la pagina ----------
+// Al abrir la pagina: si ya habia una sesion guardada, la retoma; si no, muestra la pantalla de entrada
 async function iniciar() {
   if (!leer('token')) return mostrar('auth');
   try {
