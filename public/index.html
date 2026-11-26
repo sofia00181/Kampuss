@@ -1,20 +1,29 @@
 <!DOCTYPE html>
+<!-- index.html - la unica pagina de Kampuss. Tiene 3 vistas (entrar, elegir espacio y panel) y el JavaScript muestra u oculta cada una. El atributo hidden significa "oculto". -->
+<!-- Cabecera: datos que el navegador necesita antes de dibujar la pagina -->
 <html lang="es">
 <head>
   <meta charset="UTF-8">
+  <!-- Hace que la pagina se ajuste al ancho del celular -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- El nombre que aparece en la pestana del navegador, y debajo su icono -->
   <title>Kampuss</title>
   <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <!-- Color de la barra del navegador en el celular -->
   <meta name="theme-color" content="#55711f">
+  <!-- Las letras (Pinyon Script para los titulos y Ubuntu para el texto) vienen de la carpeta vendor del servidor, asi funcionan sin internet -->
   <link rel="stylesheet" href="/vendor/fuentes/pinyon-script/400.css">
   <link rel="stylesheet" href="/vendor/fuentes/ubuntu/400.css">
   <link rel="stylesheet" href="/vendor/fuentes/ubuntu/500.css">
   <link rel="stylesheet" href="/vendor/fuentes/ubuntu/700.css">
+  <!-- Los estilos propios de Kampuss (colores, tamanos, formas) estan en styles.css -->
   <link rel="stylesheet" href="styles.css">
 </head>
+<!-- Cuerpo: lo que se ve en pantalla -->
 <body>
 
   <!-- Vista 1: entrar o registrarme -->
+  <!-- Las olas son solo decoracion (aria-hidden las oculta para lectores de pantalla) -->
   <main id="vista-auth" class="pantalla">
     <div class="olas" aria-hidden="true"></div>
     <div class="olas abajo" aria-hidden="true"></div>
@@ -22,11 +31,13 @@
     <p class="lema">Cada semillero, proyecto y producto de investigación, en un solo lugar.</p>
 
     <div class="hoja">
+      <!-- Interruptor: Entrar / Registrarme (app.js cambia cual formulario se ve) -->
       <div class="conmutador" role="tablist">
         <button type="button" id="tab-entrar" class="activa" role="tab">Entrar</button>
         <button type="button" id="tab-registro" role="tab">Registrarme</button>
       </div>
 
+      <!-- Formulario de entrar. Cada label se conecta con su campo por el for y el id. required = obligatorio -->
       <form id="form-login">
         <label for="email">Correo</label>
         <input id="email" type="email" required autocomplete="username" placeholder="ejemplo@correo.com">
@@ -36,6 +47,7 @@
         <p id="mensaje" class="aviso" role="alert"></p>
       </form>
 
+      <!-- Formulario de registro (oculto hasta que se elige Registrarme). minlength es el minimo de letras. autocomplete ayuda al navegador a rellenar -->
       <form id="form-registro" hidden>
         <div class="fila">
           <div><label for="r-nombre">Nombre</label><input id="r-nombre" required minlength="2" autocomplete="given-name"></div>
@@ -59,8 +71,10 @@
     <h1 class="titulo-grande">Elige tu espacio</h1>
     <p class="lema" id="saludo-espacios">Cada grupo o semillero es un espacio aparte: lo que pasa en uno no se ve en el otro.</p>
 
+    <!-- Aqui app.js dibuja las tarjetas de los espacios donde estoy -->
     <div id="rejilla-espacios" class="rejilla-espacios"></div>
 
+    <!-- Tres hojas: unirme con codigo, crear un espacio y crear una linea. Las dos ultimas empiezan ocultas y app.js las muestra segun el rol -->
     <div class="acciones-espacio">
       <section class="hoja">
         <h3>Unirme con código</h3>
@@ -73,6 +87,7 @@
         </form>
       </section>
 
+      <!-- Crear un espacio: solo lo ven los roles con permiso -->
       <section class="hoja" id="bloque-crear-espacio" hidden>
         <h3>Crear un espacio</h3>
         <form id="form-espacio">
@@ -80,6 +95,7 @@
           <select id="e-tipo"><option value="grupo">Grupo de investigación</option><option value="semillero">Semillero</option></select>
           <label for="e-nombre">Nombre</label>
           <input id="e-nombre" required minlength="3">
+          <!-- Campos que cambian segun se cree un grupo o un semillero -->
           <div id="campos-grupo">
             <label for="e-linea">Línea de investigación</label>
             <select id="e-linea"></select>
@@ -97,6 +113,7 @@
         </form>
       </section>
 
+      <!-- Crear una linea de investigacion: solo la administradora (hace falta una linea antes de crear un grupo) -->
       <section class="hoja" id="bloque-linea-espacios" hidden>
         <h3>Nueva línea de investigación</h3>
         <p class="ayuda">Antes de crear un grupo tiene que existir su línea. Solo la administradora la crea.</p>
@@ -108,10 +125,12 @@
         </form>
       </section>
     </div>
+    <!-- Cerrar sesion desde esta pantalla -->
     <button type="button" id="btn-salir-espacios" class="boton-claro" style="margin-top:26px">Cerrar sesión</button>
   </main>
 
   <!-- Vista 3: el panel de un espacio -->
+  <!-- Cabecera del panel: espacio actual (para cambiarlo), titulo de la seccion y mis datos -->
   <div id="vista-panel" hidden>
     <header class="cabecera">
       <div class="olas" aria-hidden="true"></div>
@@ -130,6 +149,7 @@
       </div>
     </header>
 
+    <!-- Menu de pestanas. data-vista dice que seccion abre; data-espacio y data-solo limitan quien la ve (por ejemplo, Bitacora solo la administradora) -->
     <nav class="menu" id="menu" aria-label="Secciones">
       <button type="button" class="pestana activa" data-vista="inicio">Inicio</button>
       <button type="button" class="pestana" data-vista="semilleros" data-espacio="grupo">Semilleros</button>
@@ -142,6 +162,7 @@
       <button type="button" class="pestana" data-vista="admin" data-solo="monitor,docente,administrador">Cuentas</button>
     </nav>
 
+    <!-- Zona de contenido: aqui hay una seccion por pestana y solo una se ve a la vez. Los scripts de abajo llenan las tablas y los selectores -->
     <main class="contenido">
       <!-- INICIO -->
       <section id="sec-inicio" class="seccion">
@@ -150,6 +171,7 @@
         <div class="dos-columnas">
           <div class="tarjeta">
             <h3>Productos por tipo</h3>
+            <!-- canvas es el lienzo donde Chart.js dibuja la grafica -->
             <div class="grafica"><canvas id="grafica-tipos" role="img" aria-label="Productos por tipo"></canvas></div>
             <p id="vacio-grafica" class="vacio" hidden>Cuando registres productos, aquí verás cuántos hay de cada tipo.</p>
           </div>
@@ -200,12 +222,14 @@
           </form>
           <details class="desplegable">
             <summary>Asignar un proyecto a un semillero o agregar un coinvestigador</summary>
+            <!-- Asignar un proyecto a un semillero -->
             <form id="form-asignar" class="fila-doble">
               <label for="a-proyecto">Proyecto</label><select id="a-proyecto"></select>
               <label for="a-semillero">Semillero</label><select id="a-semillero"></select>
               <button class="boton peq" type="submit" style="margin-top:14px">Asignar</button>
               <p id="aviso-asignar" class="aviso" role="alert"></p>
             </form>
+            <!-- Agregar un coinvestigador a un proyecto -->
             <form id="form-coinv">
               <label for="c-proyecto">Proyecto</label><select id="c-proyecto"></select>
               <label for="c-usuario">Persona del espacio</label><select id="c-usuario"></select>
@@ -244,6 +268,7 @@
         <div class="dos-columnas">
           <div class="tarjeta">
             <h3>Agregar un autor</h3>
+            <!-- Agregar un autor a un producto -->
             <form id="form-autor">
               <label for="au-producto">Producto tuyo</label><select id="au-producto" required></select>
               <label for="au-usuario">Autor</label><select id="au-usuario" required></select>
@@ -253,6 +278,7 @@
           </div>
           <div class="tarjeta">
             <h3>Ya lo cargué en mi CvLAC</h3>
+            <!-- Marcar que ya cargue el producto en mi CvLAC, con su evidencia -->
             <form id="form-cvlac">
               <label for="cv-producto">Producto</label><select id="cv-producto" required></select>
               <label for="cv-fecha">Fecha en que lo cargaste</label><input id="cv-fecha" type="date" required>
@@ -372,9 +398,11 @@
         <h3>Cuentas</h3><div id="tabla-usuarios"></div>
       </section>
     </main>
+    <!-- Olas de decoracion al final de la pagina -->
     <div class="pie-olas"><div class="olas abajo" aria-hidden="true"></div></div>
   </div>
 
+  <!-- Los scripts van al final para que la pagina ya exista cuando corran. Primero la libreria de graficas y app.js (lo comun); luego un archivo por seccion -->
   <script src="/vendor/chartjs/chart.umd.js"></script>
   <script src="app.js"></script>
   <script src="inicio.js"></script>
