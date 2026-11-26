@@ -1,9 +1,13 @@
 // server.js - arranque de Kampuss
+// express es el programa que recibe las peticiones del navegador y las responde
 import express from 'express';
+// dotenv lee el archivo .env (clave secreta, datos de la base) y los deja disponibles en process.env
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
+// query habla con la base de datos
 import { query } from './db.js';
+// Cada router agrupa las rutas de un tema (roles, login, usuarios, etc.); cada archivo esta en la carpeta routes
 import rolesRouter from './routes/roles.js';
 import authRouter from './routes/auth.js';
 import usuariosRouter from './routes/usuarios.js';
@@ -18,8 +22,11 @@ import evidenciasRouter from './routes/evidencias.js';
 import bitacoraRouter from './routes/bitacora.js';
 import resumenRouter from './routes/resumen.js';
 
+// Carga el .env (quiet: true evita mensajes de aviso en la consola)
 dotenv.config({ quiet: true });
+// __dirname es la carpeta donde esta este archivo (en este tipo de modulos hay que calcularla)
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// app es el servidor; PORT es el puerto: el del .env o, si no hay, el 4000
 const app = express();
 const PORT = process.env.PORT || 4000;
 
@@ -35,6 +42,7 @@ app.use('/vendor/fuentes', express.static(path.join(__dirname, 'node_modules', '
 app.use('/vendor/iconos', express.static(path.join(__dirname, 'node_modules', 'lucide-static', 'icons')));
 app.use('/vendor/chartjs', express.static(path.join(__dirname, 'node_modules', 'chart.js', 'dist')));
 
+// Aqui se conecta cada router con su direccion: todo lo que empiece por /api/auth lo atiende authRouter, y asi
 app.use('/api/roles', rolesRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/usuarios', usuariosRouter);
@@ -57,13 +65,17 @@ app.get('/ping', (req, res) => res.json({ ok: true }));
 // Es la unica excepcion a "nada se borra": un token vencido no es informacion del negocio.
 async function limpiarTokens() {
   try {
+    // Pide a la base que haga la limpieza; borrados es el numero de tokens eliminados
     const { rows } = await query('SELECT limpiar_tokens() AS borrados');
+    // Solo avisa en la consola si realmente borro alguno
     if (rows[0].borrados > 0) console.log(`Tokens vencidos borrados: ${rows[0].borrados}`);
   } catch (e) {
+    // Si falla, solo se anota en la consola: el servidor sigue funcionando
     console.error('No se pudo limpiar los tokens:', e.message);
   }
 }
 
+// Enciende el servidor y se queda esperando peticiones en el puerto elegido
 app.listen(PORT, () => {
   console.log(`Kampuss corriendo en http://localhost:${PORT}`);
   limpiarTokens(); // una vez al encender
