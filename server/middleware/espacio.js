@@ -9,11 +9,14 @@ import { query } from '../db.js';
 //   rol        = su papel en este espacio (la administradora cuenta siempre como 'lider')
 //   semilleros = lista de ids de semilleros que abarca el espacio (el propio semillero, o los del grupo)
 export async function requiereEspacio(req, res, next) {
+  // Lee el numero de espacio que mando el navegador en la cabecera X-Espacio-Id
   const espacioId = Number.parseInt(req.get('X-Espacio-Id'), 10);
+  // Si no mando un numero valido, 400 significa "peticion incompleta"
   if (!Number.isInteger(espacioId)) {
     return res.status(400).json({ error: 'Falta elegir el espacio de trabajo.' });
   }
   try {
+    // Busca el espacio y, si la persona es miembro activo, su papel en el (LEFT JOIN: si no es miembro, el papel queda vacio)
     const { rows } = await query(
       `SELECT v.id, v.tipo, v.nombre, v.grupo_id, v.semillero_id, m.rol_espacio
          FROM vista_espacio v
@@ -21,10 +24,13 @@ export async function requiereEspacio(req, res, next) {
         WHERE v.id = $1 AND v.activo`,
       [espacioId, req.usuario.id]
     );
+    // e es el espacio encontrado (o nada si no existe)
     const e = rows[0];
     if (!e) return res.status(404).json({ error: 'Ese espacio no existe o esta inactivo.' });
 
+    // La administradora de la plataforma puede entrar a cualquier espacio
     const esAdmin = req.usuario.rol === 'administrador';
+    // Si no es miembro y no es administradora, 403 significa "no tienes permiso"
     if (!e.rol_espacio && !esAdmin) {
       return res.status(403).json({ error: 'No perteneces a este espacio.' });
     }
@@ -38,12 +44,14 @@ export async function requiereEspacio(req, res, next) {
       semilleros = r.rows.map((x) => x.id);
     }
 
+    // Deja los datos del espacio en req.espacio para que las rutas los usen
     req.espacio = {
       id: e.id,
       tipo: e.tipo,
       nombre: e.nombre,
       grupo_id: e.grupo_id,
       semillero_id: e.semillero_id,
+      // La administradora cuenta siempre como lider del espacio
       rol: esAdmin ? 'lider' : e.rol_espacio,
       semilleros,
     };
@@ -56,8 +64,10 @@ export async function requiereEspacio(req, res, next) {
 
 // Deja pasar solo a ciertos papeles dentro del espacio: requiereRolEspacio('lider', 'dinamizador')
 // Va DESPUES de requiereEspacio.
+// Devuelve un middleware que solo deja pasar a los papeles indicados
 export function requiereRolEspacio(...papeles) {
   return (req, res, next) => {
+    // Si su papel en el espacio no esta en la lista, 403
     if (!papeles.includes(req.espacio?.rol)) {
       return res.status(403).json({ error: 'Tu papel en este espacio no permite esta accion.' });
     }
