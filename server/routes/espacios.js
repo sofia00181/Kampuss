@@ -55,16 +55,20 @@ router.post('/', async (req, res) => {
   const b = req.body ?? {};
   const tipo = b.tipo;
   const nombre = String(b.nombre ?? '').trim();
-  if (!['grupo', 'semillero'].includes(tipo) || nombre.length < 3) {
-    return res.status(400).json({ error: 'Faltan datos: tipo (grupo o semillero) y un nombre de al menos 3 letras.' });
+  
+ if (!['grupo', 'semillero'].includes(tipo)) {
+    return res.status(400).json({ error: 'Falta el tipo: grupo o semillero.' });
   }
   try {
-    // Permiso global: crear_grupos o crear_semilleros (tabla rol_permiso)
+    // Primero el permiso: si el rol no puede crear, no importa que falten datos (crear_grupos o crear_semilleros)
     const permiso = tipo === 'grupo' ? 'crear_grupos' : 'crear_semilleros';
     if (!(await tienePermiso(req.usuario.rol, permiso))) {
       return res.status(403).json({ error: `Tu rol no puede crear ${tipo === 'grupo' ? 'grupos' : 'semilleros'}.` });
     }
-
+    // Despues los datos
+    if (nombre.length < 3) {
+      return res.status(400).json({ error: 'El nombre debe tener al menos 3 letras.' });
+    }
     // Quien sera el lider
     let liderId = req.usuario.id;
     if (b.lider_id != null) {
