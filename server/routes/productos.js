@@ -3,23 +3,37 @@
 import { Router } from 'express';
 import pool, { query } from '../db.js';
 import { requiereLogin } from '../middleware/auth.js';
+import { requiereEspacio } from '../middleware/espacio.js';
 import { responderError } from '../errores.js';
 import { registrar } from '../bitacora.js';
-
 
 const router = Router();
 router.use(requiereLogin); // todo lo de este archivo exige sesion
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/; // AAAA-MM-DD
 
-// Puede trabajar con los productos de un semillero: el administrador o quien sea integrante activo de ese semillero.
+// Puede trabajar con los productos de un semillero: el administrador o quien sea miembro activo
+// del ESPACIO de ese semillero (tabla membresia).
 async function esDelSemillero(usuario, semilleroId) {
   if (usuario.rol === 'administrador') return true;
+  return esMiembroDelSemillero(usuario.id, semilleroId);
+}
+async function esMiembroDelSemillero(usuarioId, semilleroId) {
   const { rows } = await query(
-    'SELECT 1 FROM semillero_integrante WHERE semillero_id = $1 AND usuario_id = $2 AND activo',
-    [semilleroId, usuario.id]
+    `SELECT 1 FROM membresia m JOIN espacio e ON e.id = m.espacio_id
+      WHERE e.semillero_id = $1 AND m.usuario_id = $2 AND m.activo`,
+    [semilleroId, usuarioId]
   );
   return rows.length > 0;
+}
+
+// ¿El producto es de un semillero de mi espacio? Si no, es como si no existiera (404).
+async function productoEnEspacio(espacio, productoId) {
+  const { rows } = await query(
+    'SELECT semillero_id, creado_por FROM producto_investigacion WHERE id = $1 AND activo AND semillero_id = ANY($2::int[])',
+    [productoId, espacio.semilleros]
+  );
+  return rows[0] ?? null;
 }
 
 // GET /api/productos/tipologias -> el catalogo de tipos de producto (MinCiencias)
@@ -33,6 +47,9 @@ router.get('/tipologias', async (req, res) => {
     responderError(e, res);
   }
 });
+
+// Desde aqui, todo se hace DENTRO de un espacio (cabecera X-Espacio-Id).
+router.use(requiereEspacio);
 
 // GET /api/productos -> productos activos, con sus autores y la ALERTA de CvLAC.
 // La alerta NO se guarda en ninguna tabla: se calcula en cada consulta.
@@ -60,8 +77,9 @@ router.get('/', async (req, res) => {
          FROM producto_investigacion p
          JOIN semillero s ON s.id = p.semillero_id
          JOIN tipologia_producto t ON t.id = p.tipologia_id
-        WHERE p.activo ORDER BY p.fecha_producto DESC, p.titulo`,
-      [req.usuario.id]
+        WHERE p.activo AND p.semillero_id = ANY($2::int[])
+        ORDER BY p.fecha_producto DESC, p.titulo`,
+      [req.usuario.id, req.espacio.semilleros]
     );
     res.json(rows);
   } catch (e) {
@@ -73,7 +91,8 @@ router.get('/', async (req, res) => {
 // Quien lo crea queda como primer autor.
 router.post('/', async (req, res) => {
   const b = req.body ?? {};
-  const semilleroId = Number(b.semillero_id);
+  // En un semillero no hace falta elegirlo: es el del espacio.
+  const semilleroId = Number(b.semillero_id ?? req.espacio.semillero_id);
   const tipologiaId = Number(b.tipologia_id);
   const titulo = String(b.titulo ?? '').trim();
   // Los campos opcionales vacios se guardan como NULL.
@@ -90,6 +109,9 @@ router.post('/', async (req, res) => {
   if (issn && !/^\d{4}-\d{3}[\dX]$/.test(issn)) return res.status(400).json({ error: 'El ISSN no es valido (ejemplo: 1234-5678).' });
 
   try {
+    if (!req.espacio.semilleros.includes(semilleroId)) {
+      return res.status(400).json({ error: 'Ese semillero no es de este espacio.' });
+    }
     if (!(await esDelSemillero(req.usuario, semilleroId))) {
       return res.status(403).json({ error: 'Solo los integrantes del semillero pueden registrar sus productos.' });
     }
@@ -128,10 +150,14 @@ router.post('/:id/autores', async (req, res) => {
     return res.status(400).json({ error: 'Falta el usuario_id.' });
   }
   try {
-    const { rows: prod } = await query('SELECT creado_por FROM producto_investigacion WHERE id = $1 AND activo', [productoId]);
-    if (prod.length === 0) return res.status(404).json({ error: 'Ese producto no existe.' });
-    if (req.usuario.rol !== 'administrador' && prod[0].creado_por !== req.usuario.id) {
+    const prod = await productoEnEspacio(req.espacio, productoId);
+    if (!prod) return res.status(404).json({ error: 'Ese producto no existe en este espacio.' });
+    if (req.usuario.rol !== 'administrador' && prod.creado_por !== req.usuario.id) {
       return res.status(403).json({ error: 'Solo quien creo el producto (o el administrador) puede agregar autores.' });
+    }
+    // El autor debe ser de ese semillero.
+    if (!(await esMiembroDelSemillero(usuarioId, prod.semillero_id))) {
+      return res.status(400).json({ error: 'Esa persona no es integrante del semillero de este producto.' });
     }
     const { rows } = await query(
       'INSERT INTO producto_autor (producto_id, usuario_id) VALUES ($1, $2) RETURNING id, producto_id, usuario_id',
@@ -154,6 +180,9 @@ router.put('/:id/cvlac', async (req, res) => {
   const enlace = String(req.body?.enlace_evidencia ?? '').trim();
   if (!Number.isInteger(productoId) || !FECHA.test(fecha_cvlac ?? '') || nombre.length < 3 || !/^https?:\/\//.test(enlace)) {
     return res.status(400).json({ error: 'Faltan datos: fecha, nombre de la evidencia y su enlace (http:// o https://).' });
+  }
+  if (!(await productoEnEspacio(req.espacio, productoId))) {
+    return res.status(404).json({ error: 'Ese producto no existe en este espacio.' });
   }
   const cliente = await pool.connect();
   try {

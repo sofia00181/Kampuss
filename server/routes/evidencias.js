@@ -4,12 +4,13 @@
 // tambien tiene una columna "archivo" para cuando se decida donde guardar los archivos.
 import { Router } from 'express';
 import pool, { query } from '../db.js';
-import { requiereLogin, requiereRol } from '../middleware/auth.js';
+import { requiereLogin } from '../middleware/auth.js';
+import { requiereEspacio } from '../middleware/espacio.js';
 import { responderError } from '../errores.js';
 import { registrar } from '../bitacora.js';
 
 const router = Router();
-router.use(requiereLogin); // todo lo de este archivo exige sesion
+router.use(requiereLogin, requiereEspacio); // sesion iniciada Y dentro de un espacio
 
 // Lee y valida el nombre y el enlace que llegan del formulario. Devuelve un texto de error o null.
 function validar(nombre, enlace) {
@@ -18,7 +19,7 @@ function validar(nombre, enlace) {
   return null;
 }
 
-// GET /api/evidencias -> cartas de semilleros y certificaciones de grupos (las de productos no se mezclan aqui)
+// GET /api/evidencias -> cartas y certificaciones DEL ESPACIO (las de productos no se mezclan aqui)
 router.get('/', async (req, res) => {
   try {
     const { rows } = await query(
@@ -32,7 +33,9 @@ router.get('/', async (req, res) => {
          LEFT JOIN grupo_investigacion g ON g.id = e.grupo_id
          JOIN usuario u ON u.id = e.usuario_id
         WHERE e.activo AND e.producto_id IS NULL
-        ORDER BY e.fecha_subida DESC, e.id DESC`
+          AND (e.grupo_id = $1 OR e.semillero_id = ANY($2::int[]))
+        ORDER BY e.fecha_subida DESC, e.id DESC`,
+      [req.espacio.grupo_id, req.espacio.semilleros]
     );
     res.json(rows);
   } catch (e) {
@@ -51,10 +54,15 @@ router.post('/semillero', async (req, res) => {
   if (problema) return res.status(400).json({ error: problema });
 
   try {
+    // El semillero debe ser de mi espacio.
+    if (!req.espacio.semilleros.includes(semilleroId)) {
+      return res.status(404).json({ error: 'Ese semillero no existe en este espacio.' });
+    }
+    // La sube la administradora o la LIDER de ese semillero (su papel en el espacio del semillero).
     if (req.usuario.rol !== 'administrador') {
       const { rows } = await query(
-        `SELECT 1 FROM semillero_integrante
-          WHERE semillero_id = $1 AND usuario_id = $2 AND rol_semillero = 'lider' AND activo`,
+        `SELECT 1 FROM membresia m JOIN espacio e ON e.id = m.espacio_id
+          WHERE e.semillero_id = $1 AND m.usuario_id = $2 AND m.rol_espacio = 'lider' AND m.activo`,
         [semilleroId, req.usuario.id]
       );
       if (rows.length === 0) return res.status(403).json({ error: 'Solo el lider del semillero puede subir su carta.' });
@@ -83,14 +91,21 @@ router.post('/semillero', async (req, res) => {
 });
 
 // POST /api/evidencias/grupo  { grupo_id, nombre, enlace }  -> certificacion del grupo
-// Solo el administrador (quien valida estos documentos esta por confirmar con el profe).
-router.post('/grupo', requiereRol('administrador'), async (req, res) => {
+// Solo la administradora o la LIDER del grupo, y estando dentro del espacio de ese grupo
+// (quien valida estos documentos esta por confirmar con el profe).
+router.post('/grupo', async (req, res) => {
   const grupoId = Number(req.body?.grupo_id);
   const nombre = String(req.body?.nombre ?? '').trim();
   const enlace = String(req.body?.enlace ?? '').trim();
   if (!Number.isInteger(grupoId)) return res.status(400).json({ error: 'Falta elegir el grupo.' });
   const problema = validar(nombre, enlace);
   if (problema) return res.status(400).json({ error: problema });
+  if (req.espacio.tipo !== 'grupo' || req.espacio.grupo_id !== grupoId) {
+    return res.status(404).json({ error: 'Ese grupo no es el espacio donde estas.' });
+  }
+  if (req.espacio.rol !== 'lider') {
+    return res.status(403).json({ error: 'Solo la lider del grupo puede subir su certificacion.' });
+  }
 
   const cliente = await pool.connect();
   try {

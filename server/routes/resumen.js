@@ -2,12 +2,13 @@
 import { Router } from 'express';
 import { query } from '../db.js';
 import { requiereLogin } from '../middleware/auth.js';
+import { requiereEspacio } from '../middleware/espacio.js';
 import { responderError } from '../errores.js';
 
 const router = Router();
-router.use(requiereLogin);
+router.use(requiereLogin, requiereEspacio); // las cifras son SOLO del espacio donde estoy
 
-// GET /api/resumen -> { semilleros, proyectos, productos, alertas, tipos: [...], pendientes: [...] }
+// GET /api/resumen -> (del espacio activo) { semilleros, proyectos, productos, alertas, tipos: [...], pendientes: [...] }
 router.get('/', async (req, res) => {
   try {
     // Las tres consultas no dependen una de otra, asi que se piden al mismo tiempo.
@@ -17,29 +18,34 @@ router.get('/', async (req, res) => {
       // y mas de 15 dias desde la fecha del producto.
       query(
         `SELECT
-           (SELECT count(*) FROM semillero WHERE activo)::int AS semilleros,
-           (SELECT count(*) FROM proyecto_investigacion WHERE activo)::int AS proyectos,
-           (SELECT count(*) FROM producto_investigacion WHERE activo)::int AS productos,
+           (SELECT count(*) FROM semillero WHERE activo AND id = ANY($2::int[]))::int AS semilleros,
+           (SELECT count(*) FROM proyecto_investigacion p WHERE p.activo
+               AND (p.grupo_id = $1 OR EXISTS (SELECT 1 FROM proyecto_semillero ps
+                     WHERE ps.proyecto_id = p.id AND ps.activo AND ps.semillero_id = ANY($2::int[]))))::int AS proyectos,
+           (SELECT count(*) FROM producto_investigacion WHERE activo AND semillero_id = ANY($2::int[]))::int AS productos,
            (SELECT count(*) FROM producto_investigacion p
-             WHERE p.activo
+             WHERE p.activo AND p.semillero_id = ANY($2::int[])
                AND EXISTS (SELECT 1 FROM producto_autor pa
                             WHERE pa.producto_id = p.id AND pa.activo AND NOT pa.registrado_cvlac)
-               AND (CURRENT_DATE - p.fecha_producto) > 15)::int AS alertas`
+               AND (CURRENT_DATE - p.fecha_producto) > 15)::int AS alertas`,
+        [req.espacio.grupo_id, req.espacio.semilleros]
       ),
-      // Los 6 tipos de producto con mas productos, para la grafica.
+      // Los 6 tipos de producto con mas productos de este espacio, para la grafica.
       query(
         `SELECT t.nombre, count(*)::int AS total
            FROM producto_investigacion p JOIN tipologia_producto t ON t.id = p.tipologia_id
-          WHERE p.activo
-          GROUP BY t.nombre ORDER BY total DESC, t.nombre LIMIT 6`
+          WHERE p.activo AND p.semillero_id = ANY($1::int[])
+          GROUP BY t.nombre ORDER BY total DESC, t.nombre LIMIT 6`,
+        [req.espacio.semilleros]
       ),
-      // Mis productos que aun no he marcado como cargados en mi CvLAC (el id sale del token).
+      // Mis productos de este espacio que aun no he marcado como cargados en mi CvLAC (el id sale del token).
       query(
         `SELECT p.id, p.titulo, (CURRENT_DATE - p.fecha_producto)::int AS dias
            FROM producto_autor pa JOIN producto_investigacion p ON p.id = pa.producto_id
           WHERE pa.usuario_id = $1 AND pa.activo AND NOT pa.registrado_cvlac AND p.activo
+            AND p.semillero_id = ANY($2::int[])
           ORDER BY p.fecha_producto LIMIT 5`,
-        [req.usuario.id]
+        [req.usuario.id, req.espacio.semilleros]
       ),
     ]);
     res.json({ ...cifras.rows[0], tipos: tipos.rows, pendientes: pendientes.rows });

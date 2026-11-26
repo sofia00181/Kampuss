@@ -1,0 +1,66 @@
+// middleware/espacio.js - el "portero" de los espacios (grupos y semilleros).
+// El navegador manda en cada peticion la cabecera  X-Espacio-Id: <numero>  (el espacio donde esta trabajando).
+// Ese numero NUNCA se cree: aqui se comprueba en la base que la persona de verdad pertenezca a ese espacio.
+import { query } from '../db.js';
+
+// Deja pasar si la persona es miembro activo del espacio (o es administradora de la plataforma).
+// Si pasa, deja el espacio en req.espacio:
+//   { id, tipo, nombre, grupo_id, semillero_id, rol, semilleros }
+//   rol        = su papel en este espacio (la administradora cuenta siempre como 'lider')
+//   semilleros = lista de ids de semilleros que abarca el espacio (el propio semillero, o los del grupo)
+export async function requiereEspacio(req, res, next) {
+  const espacioId = Number.parseInt(req.get('X-Espacio-Id'), 10);
+  if (!Number.isInteger(espacioId)) {
+    return res.status(400).json({ error: 'Falta elegir el espacio de trabajo.' });
+  }
+  try {
+    const { rows } = await query(
+      `SELECT v.id, v.tipo, v.nombre, v.grupo_id, v.semillero_id, m.rol_espacio
+         FROM vista_espacio v
+         LEFT JOIN membresia m ON m.espacio_id = v.id AND m.usuario_id = $2 AND m.activo
+        WHERE v.id = $1 AND v.activo`,
+      [espacioId, req.usuario.id]
+    );
+    const e = rows[0];
+    if (!e) return res.status(404).json({ error: 'Ese espacio no existe o esta inactivo.' });
+
+    const esAdmin = req.usuario.rol === 'administrador';
+    if (!e.rol_espacio && !esAdmin) {
+      return res.status(403).json({ error: 'No perteneces a este espacio.' });
+    }
+
+    // Los semilleros que abarca este espacio: el propio, o todos los activos del grupo.
+    let semilleros = [];
+    if (e.tipo === 'semillero') {
+      semilleros = [e.semillero_id];
+    } else {
+      const r = await query('SELECT id FROM semillero WHERE grupo_id = $1 AND activo', [e.grupo_id]);
+      semilleros = r.rows.map((x) => x.id);
+    }
+
+    req.espacio = {
+      id: e.id,
+      tipo: e.tipo,
+      nombre: e.nombre,
+      grupo_id: e.grupo_id,
+      semillero_id: e.semillero_id,
+      rol: esAdmin ? 'lider' : e.rol_espacio,
+      semilleros,
+    };
+    next();
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error del servidor.' });
+  }
+}
+
+// Deja pasar solo a ciertos papeles dentro del espacio: requiereRolEspacio('lider', 'dinamizador')
+// Va DESPUES de requiereEspacio.
+export function requiereRolEspacio(...papeles) {
+  return (req, res, next) => {
+    if (!papeles.includes(req.espacio?.rol)) {
+      return res.status(403).json({ error: 'Tu papel en este espacio no permite esta accion.' });
+    }
+    next();
+  };
+}

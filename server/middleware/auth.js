@@ -24,18 +24,25 @@ export function requiereRol(...roles) {
   };
 }
 
+// Responde si un rol tiene un permiso (tabla rol_permiso). Lo usan requierePermiso y las rutas de espacios.
+export async function tienePermiso(nombreRol, codigo) {
+  const { rows } = await query(
+    `SELECT 1 FROM rol_permiso rp
+       JOIN rol r ON r.id = rp.rol_id
+       JOIN permiso p ON p.id = rp.permiso_id
+      WHERE r.nombre = $1 AND p.codigo = $2`,
+    [nombreRol, codigo]
+  );
+  return rows.length > 0;
+}
+
 // Deja pasar solo a quien tenga el permiso en la tabla rol_permiso: requierePermiso('crear_semilleros')
 export function requierePermiso(codigo) {
   return async (req, res, next) => {
     try {
-      const { rows } = await query(
-        `SELECT 1 FROM rol_permiso rp
-           JOIN rol r ON r.id = rp.rol_id
-           JOIN permiso p ON p.id = rp.permiso_id
-          WHERE r.nombre = $1 AND p.codigo = $2`,
-        [req.usuario.rol, codigo]
-      );
-      if (rows.length === 0) return res.status(403).json({ error: 'No tienes permiso para esto.' });
+      if (!(await tienePermiso(req.usuario.rol, codigo))) {
+        return res.status(403).json({ error: 'No tienes permiso para esto.' });
+      }
       next();
     } catch (e) {
       console.error(e);

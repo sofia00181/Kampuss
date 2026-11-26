@@ -1,11 +1,28 @@
+// routes/proyectos.js - proyectos de investigacion DEL ESPACIO donde estoy trabajando.
+// Un proyecto se ve en un espacio si es del grupo de ese espacio, o esta asignado a alguno de sus semilleros.
 import { Router } from 'express';
 import pool, { query } from '../db.js';
-import { requiereLogin, requiereRol } from '../middleware/auth.js';
+import { requiereLogin } from '../middleware/auth.js';
+import { requiereEspacio, requiereRolEspacio } from '../middleware/espacio.js';
 import { responderError } from '../errores.js';
 import { registrar } from '../bitacora.js';
 
 const router = Router();
-router.use(requiereLogin);
+router.use(requiereLogin, requiereEspacio);
+
+// Condicion SQL "este proyecto pertenece a mi espacio". $1 = id del grupo (o null), $2 = ids de semilleros.
+const ENESPACIO = `(p.grupo_id = $1 OR EXISTS (
+    SELECT 1 FROM proyecto_semillero ps
+     WHERE ps.proyecto_id = p.id AND ps.activo AND ps.semillero_id = ANY($2::int[])))`;
+
+// ¿El proyecto es de mi espacio? Si no, para la persona es como si no existiera (404).
+async function proyectoEnEspacio(espacio, proyectoId) {
+  const { rows } = await query(
+    `SELECT 1 FROM proyecto_investigacion p WHERE p.id = $3 AND p.activo AND ${ENESPACIO}`,
+    [espacio.grupo_id, espacio.semilleros, proyectoId]
+  );
+  return rows.length > 0;
+}
 
 // El administrador o el responsable del proyecto pueden cambiarlo.
 async function puedeGestionar(usuario, proyectoId) {
@@ -18,7 +35,16 @@ async function puedeGestionar(usuario, proyectoId) {
   return rows.length > 0;
 }
 
-// GET /api/proyectos -> proyectos activos con responsable, semilleros y coinvestigadores
+// ¿Esta persona es miembro activo de mi espacio?
+async function esMiembro(espacioId, usuarioId) {
+  const { rows } = await query(
+    'SELECT 1 FROM membresia WHERE espacio_id = $1 AND usuario_id = $2 AND activo',
+    [espacioId, usuarioId]
+  );
+  return rows.length > 0;
+}
+
+// GET /api/proyectos -> proyectos del espacio, con responsable, semilleros y coinvestigadores
 router.get('/', async (req, res) => {
   try {
     const { rows } = await query(
@@ -33,7 +59,8 @@ router.get('/', async (req, res) => {
          FROM proyecto_investigacion p
          JOIN grupo_investigacion g ON g.id = p.grupo_id
          JOIN usuario u ON u.id = p.usuario_id
-        WHERE p.activo ORDER BY p.nombre`
+        WHERE p.activo AND ${ENESPACIO} ORDER BY p.nombre`,
+      [req.espacio.grupo_id, req.espacio.semilleros]
     );
     res.json(rows);
   } catch (e) {
@@ -41,31 +68,50 @@ router.get('/', async (req, res) => {
   }
 });
 
-// POST /api/proyectos  { nombre, descripcion, grupo_id, fecha_inicio, responsable_id, semillero_id (opcional) }
-// Si quien crea es docente y no manda responsable_id, el responsable es el mismo docente.
-router.post('/', requiereRol('administrador', 'docente'), async (req, res) => {
+// POST /api/proyectos  { nombre, descripcion, fecha_inicio, responsable_id, semillero_id (opcional) }
+// Lo crean la lider o la dinamizadora del espacio. El grupo y el semillero salen del ESPACIO, no del formulario:
+//   - en un grupo: el proyecto es del grupo (y puede asignarse a uno de sus semilleros)
+//   - en un semillero: el proyecto es del grupo del semillero y queda asignado a este semillero
+router.post('/', requiereRolEspacio('lider', 'dinamizador'), async (req, res) => {
   const { nombre, descripcion, fecha_inicio } = req.body ?? {};
-  const grupoId = Number(req.body?.grupo_id);
-  const semilleroId = req.body?.semillero_id ? Number(req.body.semillero_id) : null;
   let responsableId = req.body?.responsable_id ? Number(req.body.responsable_id) : null;
   if (responsableId === null && req.usuario.rol === 'docente') responsableId = req.usuario.id;
-  if (!nombre || !Number.isInteger(grupoId) || !/^\d{4}-\d{2}-\d{2}$/.test(fecha_inicio ?? '') || !Number.isInteger(responsableId)) {
-    return res.status(400).json({ error: 'Faltan datos: nombre, grupo_id, fecha_inicio (AAAA-MM-DD) y responsable_id.' });
+  if (!nombre || !/^\d{4}-\d{2}-\d{2}$/.test(fecha_inicio ?? '') || !Number.isInteger(responsableId)) {
+    return res.status(400).json({ error: 'Faltan datos: nombre, fecha_inicio (AAAA-MM-DD) y responsable.' });
   }
+  const e = req.espacio;
+  let grupoId = e.grupo_id; // 1. ¿A que grupo pertenece el proyecto?
+  let semilleroId = null; //    ¿A que semillero se asigna (si a alguno)?
   try {
+    if (e.tipo === 'semillero') {
+      semilleroId = e.semillero_id;
+      const { rows } = await query('SELECT grupo_id FROM semillero WHERE id = $1', [e.semillero_id]);
+      grupoId = rows[0]?.grupo_id ?? null;
+      if (!grupoId) {
+        return res.status(400).json({ error: 'Este semillero aun no pertenece a un grupo. Los proyectos se crean en un grupo.' });
+      }
+    } else if (req.body?.semillero_id) {
+      semilleroId = Number(req.body.semillero_id);
+      if (!e.semilleros.includes(semilleroId)) {
+        return res.status(400).json({ error: 'Ese semillero no es de este grupo.' });
+      }
+    }
+    // 2. El responsable: docente activo y miembro de este espacio.
     const { rows: resp } = await query(
-      `SELECT 1 FROM usuario u JOIN rol r ON r.id = u.rol_id
-        WHERE u.id = $1 AND u.activo AND r.nombre = 'docente'`,
+      `SELECT 1 FROM usuario u JOIN rol r ON r.id = u.rol_id WHERE u.id = $1 AND u.activo AND r.nombre = 'docente'`,
       [responsableId]
     );
     if (resp.length === 0) return res.status(400).json({ error: 'El responsable debe ser un docente activo.' });
-  } catch (e) {
-    return responderError(e, res);
+    if (!(await esMiembro(e.id, responsableId))) {
+      return res.status(400).json({ error: 'El responsable debe ser miembro de este espacio.' });
+    }
+  } catch (err) {
+    return responderError(err, res);
   }
 
   const cliente = await pool.connect();
   try {
-    // Todo va junto: el proyecto, su responsable y (si se pidio) su semillero.
+    // Todo va junto: el proyecto, su responsable y (si aplica) su semillero.
     await cliente.query('BEGIN');
     const { rows } = await cliente.query(
       `INSERT INTO proyecto_investigacion (nombre, descripcion, grupo_id, usuario_id, fecha_inicio)
@@ -74,8 +120,7 @@ router.post('/', requiereRol('administrador', 'docente'), async (req, res) => {
     );
     const proyecto = rows[0];
     await cliente.query(
-      `INSERT INTO proyecto_integrante (proyecto_id, usuario_id, rol, agregado_por)
-       VALUES ($1, $2, 'responsable', $3)`,
+      `INSERT INTO proyecto_integrante (proyecto_id, usuario_id, rol, agregado_por) VALUES ($1, $2, 'responsable', $3)`,
       [proyecto.id, responsableId, req.usuario.id]
     );
     if (semilleroId) {
@@ -87,15 +132,15 @@ router.post('/', requiereRol('administrador', 'docente'), async (req, res) => {
     await registrar(cliente, req.usuario, 'crear', 'proyecto_investigacion', proyecto.id, proyecto.nombre);
     await cliente.query('COMMIT');
     res.status(201).json(proyecto);
-  } catch (e) {
+  } catch (err) {
     await cliente.query('ROLLBACK');
-    responderError(e, res);
+    responderError(err, res);
   } finally {
     cliente.release();
   }
 });
 
-// POST /api/proyectos/:id/semilleros  { semillero_id }  -> asigna el proyecto a un semillero
+// POST /api/proyectos/:id/semilleros  { semillero_id }  -> asigna el proyecto a un semillero de mi espacio
 router.post('/:id/semilleros', async (req, res) => {
   const proyectoId = Number(req.params.id);
   const semilleroId = Number(req.body?.semillero_id);
@@ -103,6 +148,12 @@ router.post('/:id/semilleros', async (req, res) => {
     return res.status(400).json({ error: 'Falta el semillero_id.' });
   }
   try {
+    if (!(await proyectoEnEspacio(req.espacio, proyectoId))) {
+      return res.status(404).json({ error: 'Ese proyecto no existe en este espacio.' });
+    }
+    if (!req.espacio.semilleros.includes(semilleroId)) {
+      return res.status(400).json({ error: 'Ese semillero no es de este espacio.' });
+    }
     if (!(await puedeGestionar(req.usuario, proyectoId))) {
       return res.status(403).json({ error: 'Solo el administrador o el responsable del proyecto pueden asignarlo.' });
     }
@@ -118,7 +169,7 @@ router.post('/:id/semilleros', async (req, res) => {
   }
 });
 
-// POST /api/proyectos/:id/integrantes  { usuario_id }  -> agrega un coinvestigador
+// POST /api/proyectos/:id/integrantes  { usuario_id }  -> agrega un coinvestigador (debe ser miembro del espacio)
 router.post('/:id/integrantes', async (req, res) => {
   const proyectoId = Number(req.params.id);
   const usuarioId = Number(req.body?.usuario_id);
@@ -126,11 +177,15 @@ router.post('/:id/integrantes', async (req, res) => {
     return res.status(400).json({ error: 'Falta el usuario_id.' });
   }
   try {
+    if (!(await proyectoEnEspacio(req.espacio, proyectoId))) {
+      return res.status(404).json({ error: 'Ese proyecto no existe en este espacio.' });
+    }
     if (!(await puedeGestionar(req.usuario, proyectoId))) {
       return res.status(403).json({ error: 'Solo el administrador o el responsable del proyecto pueden agregar coinvestigadores.' });
     }
-    const { rows: activo } = await query('SELECT 1 FROM usuario WHERE id = $1 AND activo', [usuarioId]);
-    if (activo.length === 0) return res.status(400).json({ error: 'Ese usuario no existe o esta inactivo.' });
+    if (!(await esMiembro(req.espacio.id, usuarioId))) {
+      return res.status(400).json({ error: 'Esa persona no es miembro de este espacio.' });
+    }
     const { rows } = await query(
       `INSERT INTO proyecto_integrante (proyecto_id, usuario_id, rol, agregado_por)
        VALUES ($1, $2, 'coinvestigador', $3) RETURNING id, proyecto_id, usuario_id, rol`,

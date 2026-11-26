@@ -3,8 +3,14 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { query } from '../db.js';
 import { requiereLogin } from '../middleware/auth.js';
+import { registrar } from '../bitacora.js';
 
 const router = Router();
+
+// Crea el token (el "carne" de sesion) de una persona. Dura 8 horas.
+function emitirToken(u) {
+  return jwt.sign({ id: u.id, rol: u.rol, nivel: u.nivel }, process.env.JWT_SECRET, { expiresIn: '8h' });
+}
 
 // POST /api/auth/login  { "email": "...", "clave": "..." }
 router.post('/login', async (req, res) => {
@@ -24,14 +30,44 @@ router.post('/login', async (req, res) => {
     const ok = u && (await bcrypt.compare(String(clave), u.password_hash));
     if (!ok) return res.status(401).json({ error: 'Correo o clave incorrectos.' });
 
-    const token = jwt.sign({ id: u.id, rol: u.rol, nivel: u.nivel }, process.env.JWT_SECRET, {
-      expiresIn: '8h',
-    });
+    const token = emitirToken(u);
     res.json({
       token,
       usuario: { id: u.id, nombre: u.nombre, apellido: u.apellido, email: u.email, rol: u.rol },
     });
   } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'Error del servidor.' });
+  }
+});
+
+
+// POST /api/auth/registro  { nombre, apellido, email, clave }
+// Cualquier persona puede crear su cuenta. Entra con el rol "estudiante" (el mas basico).
+// Despues crea un grupo o semillero, o se une a uno con un codigo.
+router.post('/registro', async (req, res) => {
+  const { nombre, apellido, email, clave } = req.body ?? {};
+  const correo = String(email ?? '').trim().toLowerCase();
+  if (!String(nombre ?? '').trim() || !String(apellido ?? '').trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+    return res.status(400).json({ error: 'Escribe tu nombre, apellido y un correo valido.' });
+  }
+  if (String(clave ?? '').length < 8) {
+    return res.status(400).json({ error: 'La clave debe tener minimo 8 caracteres.' });
+  }
+  try {
+    const hash = await bcrypt.hash(String(clave), 10);
+    const { rows } = await query(
+      `INSERT INTO usuario (nombre, apellido, email, password_hash, rol_id)
+       SELECT $1, $2, $3, $4, id FROM rol WHERE nombre = 'estudiante'
+       RETURNING id, nombre, apellido, email`,
+      [String(nombre).trim(), String(apellido).trim(), correo, hash]
+    );
+    const u = rows[0];
+    const usuario = { ...u, rol: 'estudiante', nivel: 1 };
+    await registrar({ query }, usuario, 'registrarse', 'usuario', u.id, 'rol estudiante');
+    res.status(201).json({ token: emitirToken(usuario), usuario });
+  } catch (e) {
+    if (e.code === '23505') return res.status(409).json({ error: 'Ese correo ya tiene una cuenta.' });
     console.error(e);
     res.status(500).json({ error: 'Error del servidor.' });
   }

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 240" preserveAspectRatio="none" aria-hidden="true">
+  <!-- Ola dorada (atras) -->
+  <path d="M0 0H1440V70C1290 112 1130 40 930 58C760 72 640 100 470 84C300 68 150 60 0 118Z" fill="#E5B239"/>
+  <!-- Ola verde olivo (adelante, hacia la izquierda) -->
+  <path d="M0 0H1060C990 30 890 52 770 46C620 40 480 20 340 56C220 88 100 90 0 140Z" fill="#55711F"/>
+  <!-- Lineas finas que acompanan la curva -->
+  <path d="M0 208C150 176 300 198 470 176C640 154 770 206 940 180C1120 152 1290 200 1440 168" fill="none" stroke="#55711F" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round"/>
+  <path d="M0 224C150 192 300 214 470 192C640 170 770 222 940 196C1120 168 1290 216 1440 184" fill="none" stroke="#E5B239" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linecap="round"/>
+</svg>

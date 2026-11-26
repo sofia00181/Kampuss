@@ -1,9 +1,5 @@
 -- =====================================================================
--- Kampuss - Modelo REDUCIDO (alcance de este semestre) para PostgreSQL
--- Desarrollo de Software II - Universidad del Valle, sede Caicedonia
--- 19 tablas. Parte de las mismas tablas del modelo completo (38) y ya
--- incluye los ajustes de la retroalimentacion del profe.
--- Ejecutalo UNA sola vez en una base vacia.
+-- Kampuss - Modelo REDUCIDO
 -- =====================================================================
 
 -- 1. rol: Los cuatro roles con su nivel.

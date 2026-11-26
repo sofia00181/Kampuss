@@ -5,193 +5,386 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kampuss</title>
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <meta name="theme-color" content="#1e1810">
+  <meta name="theme-color" content="#55711f">
+  <link rel="stylesheet" href="/vendor/fuentes/pinyon-script/400.css">
+  <link rel="stylesheet" href="/vendor/fuentes/ubuntu/400.css">
+  <link rel="stylesheet" href="/vendor/fuentes/ubuntu/500.css">
+  <link rel="stylesheet" href="/vendor/fuentes/ubuntu/700.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
-  <!-- Vista 1: ingreso -->
-  <main id="vista-login" class="centro">
-    <section class="tarjeta">
-      <img class="sello" src="logo.svg" alt="Logo de Kampuss" width="84" height="84">
-      <h1 class="marca">Kampuss</h1>
-      <p class="subtitulo">Gestión de semilleros de investigación</p>
+  <!-- Vista 1: entrar o registrarme -->
+  <main id="vista-auth" class="pantalla">
+    <div class="olas" aria-hidden="true"></div>
+    <div class="olas abajo" aria-hidden="true"></div>
+    <h1 class="marca">Kampuss</h1>
+    <p class="lema">Cada semillero, proyecto y producto de investigación, en un solo lugar.</p>
+
+    <div class="hoja">
+      <div class="conmutador" role="tablist">
+        <button type="button" id="tab-entrar" class="activa" role="tab">Entrar</button>
+        <button type="button" id="tab-registro" role="tab">Registrarme</button>
+      </div>
 
       <form id="form-login">
         <label for="email">Correo</label>
-        <input id="email" type="email" required autocomplete="username">
-
+        <input id="email" type="email" required autocomplete="username" placeholder="ejemplo@correo.com">
         <label for="clave">Clave</label>
         <input id="clave" type="password" required autocomplete="current-password">
-
-        <button type="submit" id="btn-ingresar">Ingresar</button>
-        <p id="mensaje" class="mensaje" role="alert"></p>
+        <button id="btn-ingresar" class="boton boton-ancho" type="submit">Entrar</button>
+        <p id="mensaje" class="aviso" role="alert"></p>
       </form>
-    </section>
+
+      <form id="form-registro" hidden>
+        <div class="fila">
+          <div><label for="r-nombre">Nombre</label><input id="r-nombre" required minlength="2" autocomplete="given-name"></div>
+          <div><label for="r-apellido">Apellido</label><input id="r-apellido" required minlength="2" autocomplete="family-name"></div>
+        </div>
+        <label for="r-email">Correo</label>
+        <input id="r-email" type="email" required autocomplete="email" placeholder="ejemplo@correo.com">
+        <label for="r-clave">Clave (mínimo 8 caracteres)</label>
+        <input id="r-clave" type="password" required minlength="8" autocomplete="new-password">
+        <button class="boton boton-ancho" type="submit">Crear mi cuenta</button>
+        <p id="aviso-registro" class="aviso" role="alert"></p>
+        <p class="ayuda">Después de registrarte eliges tu grupo o semillero, o entras con un código.</p>
+      </form>
+    </div>
   </main>
 
-  <!-- Vista 2: panel (se muestra al iniciar sesión) -->
+  <!-- Vista 2: elige tu espacio -->
+  <main id="vista-espacios" class="pantalla" hidden>
+    <div class="olas" aria-hidden="true"></div>
+    <div class="olas abajo" aria-hidden="true"></div>
+    <h1 class="titulo-grande">Elige tu espacio</h1>
+    <p class="lema" id="saludo-espacios">Cada grupo o semillero es un espacio aparte: lo que pasa en uno no se ve en el otro.</p>
+
+    <div id="rejilla-espacios" class="rejilla-espacios"></div>
+
+    <div class="acciones-espacio">
+      <section class="hoja">
+        <h3>Unirme con código</h3>
+        <p class="ayuda">Pídele el código a quien lidera el grupo o el semillero.</p>
+        <form id="form-unirse">
+          <label for="codigo">Código de unión</label>
+          <input id="codigo" required minlength="4" maxlength="16" autocomplete="off" placeholder="A1B2C3D4" style="text-transform:uppercase">
+          <button class="boton" type="submit">Unirme</button>
+          <p id="aviso-unirse" class="aviso" role="alert"></p>
+        </form>
+      </section>
+
+      <section class="hoja" id="bloque-crear-espacio" hidden>
+        <h3>Crear un espacio</h3>
+        <form id="form-espacio">
+          <label for="e-tipo">¿Qué vas a crear?</label>
+          <select id="e-tipo"><option value="grupo">Grupo de investigación</option><option value="semillero">Semillero</option></select>
+          <label for="e-nombre">Nombre</label>
+          <input id="e-nombre" required minlength="3">
+          <div id="campos-grupo">
+            <label for="e-linea">Línea de investigación</label>
+            <select id="e-linea"></select>
+          </div>
+          <div id="campos-semillero" hidden>
+            <label for="e-tipo-sem">Tipo de semillero</label>
+            <select id="e-tipo-sem"><option value="exploracion">Exploración</option><option value="profundizacion">Profundización</option></select>
+            <label for="e-objetivo">Objetivo</label>
+            <textarea id="e-objetivo" rows="2" minlength="10" maxlength="400"></textarea>
+            <label for="e-grupo">Pertenece al grupo (opcional)</label>
+            <select id="e-grupo"></select>
+          </div>
+          <button class="boton" type="submit">Crear y entrar</button>
+          <p id="aviso-espacio" class="aviso" role="alert"></p>
+        </form>
+      </section>
+
+      <section class="hoja" id="bloque-linea-espacios" hidden>
+        <h3>Nueva línea de investigación</h3>
+        <p class="ayuda">Antes de crear un grupo tiene que existir su línea. Solo la administradora la crea.</p>
+        <form id="form-linea-espacios">
+          <label for="le-nombre">Nombre de la línea</label>
+          <input id="le-nombre" required minlength="3">
+          <button class="boton" type="submit">Crear línea</button>
+          <p id="aviso-linea-espacios" class="aviso" role="alert"></p>
+        </form>
+      </section>
+    </div>
+    <button type="button" id="btn-salir-espacios" class="boton-claro" style="margin-top:26px">Cerrar sesión</button>
+  </main>
+
+  <!-- Vista 3: el panel de un espacio -->
   <div id="vista-panel" hidden>
-    <header class="barra">
-      <span class="marca"><img class="sello-mini" src="logo.svg" alt="" width="34" height="34">Kampuss</span>
-      <span id="quien" class="quien"></span>
-      <button id="btn-salir" class="secundario" type="button">Salir</button>
+    <header class="cabecera">
+      <div class="olas" aria-hidden="true"></div>
+      <div class="cab-contenido">
+        <span class="marca-mini" aria-hidden="true">Kampuss</span>
+        <button type="button" id="chip-espacio" class="chip-espacio" title="Cambiar de espacio">
+          <span class="chip-icono" id="chip-icono">G</span>
+          <span class="chip-texto"><small id="chip-tipo">Grupo</small><b id="chip-nombre">-</b></span>
+        </button>
+        <h2 id="titulo-seccion" class="titulo-seccion">Inicio</h2>
+        <div class="yo">
+          <div class="yo-datos"><b id="quien-nombre">-</b><small id="quien-rol">-</small></div>
+          <span class="avatar" id="avatar">?</span>
+          <button type="button" id="btn-salir" class="boton-claro peq">Salir</button>
+        </div>
+      </div>
     </header>
 
-    <nav class="pestanas" aria-label="Secciones">
-      <button type="button" class="pestana" data-vista="inicio">Inicio</button>
-      <button type="button" class="pestana" data-vista="usuarios" id="tab-usuarios">Usuarios</button>
-      <button type="button" class="pestana" data-vista="grupos">Líneas y grupos</button>
-      <button type="button" class="pestana" data-vista="semilleros">Semilleros</button>
+    <nav class="menu" id="menu" aria-label="Secciones">
+      <button type="button" class="pestana activa" data-vista="inicio">Inicio</button>
+      <button type="button" class="pestana" data-vista="semilleros" data-espacio="grupo">Semilleros</button>
       <button type="button" class="pestana" data-vista="proyectos">Proyectos</button>
+      <button type="button" class="pestana" data-vista="productos">Productos</button>
+      <button type="button" class="pestana" data-vista="documentos">Documentos</button>
+      <button type="button" class="pestana" data-vista="miembros">Miembros</button>
+      <button type="button" class="pestana" data-vista="perfil">Mi perfil</button>
+      <button type="button" class="pestana" data-vista="bitacora" data-solo="administrador">Bitácora</button>
+      <button type="button" class="pestana" data-vista="admin" data-solo="monitor,docente,administrador">Cuentas</button>
     </nav>
 
     <main class="contenido">
-
-      <!-- Inicio -->
-      <section id="sec-inicio">
-        <h2 id="saludo"></h2>
-        <p id="descripcion-rol" class="subtitulo"></p>
-        <h3>Roles de la plataforma</h3>
-        <ul id="lista-roles" class="roles"></ul>
-      </section>
-
-      <!-- Usuarios -->
-      <section id="sec-usuarios" hidden>
-        <h2>Usuarios</h2>
-        <p class="subtitulo">Solo puedes crear cuentas de un rol inferior al tuyo.</p>
-        <form id="form-usuario" class="formulario">
-          <div class="fila">
-            <div><label for="u-nombre">Nombre</label><input id="u-nombre" required></div>
-            <div><label for="u-apellido">Apellido</label><input id="u-apellido" required></div>
+      <!-- INICIO -->
+      <section id="sec-inicio" class="seccion">
+        <p class="subtitulo" id="saludo"></p>
+        <div id="cifras" class="cifras"></div>
+        <div class="dos-columnas">
+          <div class="tarjeta">
+            <h3>Productos por tipo</h3>
+            <div class="grafica"><canvas id="grafica-tipos" role="img" aria-label="Productos por tipo"></canvas></div>
+            <p id="vacio-grafica" class="vacio" hidden>Cuando registres productos, aquí verás cuántos hay de cada tipo.</p>
           </div>
-          <label for="u-email">Correo</label>
-          <input id="u-email" type="email" required>
-          <div class="fila">
-            <div><label for="u-clave">Clave (mínimo 8)</label><input id="u-clave" type="password" minlength="8" required autocomplete="new-password"></div>
-            <div><label for="u-rol">Rol</label><select id="u-rol" required></select></div>
+          <div class="tarjeta">
+            <h3>Mis pendientes de CvLAC</h3>
+            <ul id="lista-pendientes"></ul>
           </div>
-          <button type="submit">Crear usuario</button>
-          <p id="aviso-usuario" class="aviso" role="alert"></p>
-        </form>
-        <h3>Cuentas activas</h3>
-        <div id="tabla-usuarios"></div>
-      </section>
-
-      <!-- Líneas y grupos -->
-      <section id="sec-grupos" hidden>
-        <h2>Líneas y grupos de investigación</h2>
-        <div id="bloque-admin-grupos">
-          <p class="subtitulo">Solo el administrador crea líneas y grupos.</p>
-          <form id="form-linea" class="formulario">
-            <label for="l-nombre">Nueva línea de investigación</label>
-            <input id="l-nombre" required>
-            <button type="submit">Crear línea</button>
-            <p id="aviso-linea" class="aviso" role="alert"></p>
-          </form>
-          <form id="form-grupo" class="formulario">
-            <label for="g-nombre">Nuevo grupo de investigación</label>
-            <input id="g-nombre" required>
-            <label for="g-linea">Línea</label>
-            <select id="g-linea" required></select>
-            <button type="submit">Crear grupo</button>
-            <p id="aviso-grupo" class="aviso" role="alert"></p>
-          </form>
         </div>
-        <h3>Líneas</h3>
-        <div id="tabla-lineas"></div>
-        <h3>Grupos</h3>
-        <div id="tabla-grupos"></div>
       </section>
 
-      <!-- Semilleros -->
-      <section id="sec-semilleros" hidden>
-        <h2>Semilleros</h2>
-        <div id="bloque-crear-semillero">
-          <p id="nota-semillero" class="subtitulo"></p>
-          <form id="form-semillero" class="formulario">
-            <label for="s-nombre">Nombre del semillero</label>
-            <input id="s-nombre" required minlength="3">
+      <!-- SEMILLEROS (solo se ve dentro de un grupo) -->
+      <section id="sec-semilleros" class="seccion" hidden>
+        <p class="subtitulo">Los semilleros de este grupo. Entra a uno para ver solo lo suyo.</p>
+        <div id="rejilla-semilleros" class="rejilla"></div>
+        <div class="tarjeta" id="bloque-crear-semillero" hidden>
+          <h3>Crear un semillero en este grupo</h3>
+          <form id="form-semillero">
+            <label for="s-nombre">Nombre</label><input id="s-nombre" required minlength="3">
             <div class="fila">
-              <div>
-                <label for="s-tipo">Tipo</label>
-                <select id="s-tipo" required>
-                  <option value="exploracion">Exploración</option>
-                  <option value="profundizacion">Profundización</option>
-                </select>
-              </div>
-              <div>
-                <label for="s-grupo">Grupo (opcional)</label>
-                <select id="s-grupo"></select>
-              </div>
-            </div>
-            <div id="fila-lider">
-              <label for="s-lider">Líder (docente)</label>
-              <select id="s-lider"></select>
+              <div><label for="s-tipo">Tipo</label><select id="s-tipo"><option value="exploracion">Exploración</option><option value="profundizacion">Profundización</option></select></div>
             </div>
             <label for="s-objetivo">Objetivo</label>
-            <textarea id="s-objetivo" rows="3" required maxlength="500"></textarea>
-            <button type="submit">Crear semillero</button>
+            <textarea id="s-objetivo" rows="2" required minlength="10" maxlength="400"></textarea>
+            <button class="boton" type="submit">Crear semillero</button>
             <p id="aviso-semillero" class="aviso" role="alert"></p>
           </form>
         </div>
-        <h3>Semilleros activos</h3>
-        <div id="tabla-semilleros"></div>
       </section>
 
-      <!-- Proyectos -->
-      <section id="sec-proyectos" hidden>
-        <h2>Proyectos de investigación</h2>
-        <div id="bloque-crear-proyecto">
-          <p id="nota-proyecto" class="subtitulo"></p>
-
-          <form id="form-proyecto" class="formulario">
-            <label for="p-nombre">Nombre del proyecto</label>
-            <input id="p-nombre" required>
-            <label for="p-descripcion">Descripción (opcional)</label>
-            <textarea id="p-descripcion" rows="2" maxlength="500"></textarea>
+      <!-- PROYECTOS -->
+      <section id="sec-proyectos" class="seccion" hidden>
+        <p class="subtitulo">Los proyectos de investigación de este espacio.</p>
+        <div id="tabla-proyectos"></div>
+        <div class="tarjeta" id="bloque-crear-proyecto" hidden>
+          <h3>Nuevo proyecto</h3>
+          <form id="form-proyecto">
+            <label for="p-nombre">Nombre</label><input id="p-nombre" required minlength="3">
+            <label for="p-descripcion">Descripción</label><textarea id="p-descripcion" rows="2" maxlength="600"></textarea>
             <div class="fila">
-              <div><label for="p-grupo">Grupo</label><select id="p-grupo" required></select></div>
               <div><label for="p-fecha">Fecha de inicio</label><input id="p-fecha" type="date" required></div>
+              <div><label for="p-responsable">Docente responsable</label><select id="p-responsable" required></select></div>
             </div>
-            <div class="fila">
-              <div id="fila-responsable"><label for="p-responsable">Responsable (docente)</label><select id="p-responsable"></select></div>
-              <div><label for="p-semillero">Semillero (opcional)</label><select id="p-semillero"></select></div>
+            <div id="fila-p-semillero" hidden>
+              <label for="p-semillero">Asignar a un semillero (opcional)</label><select id="p-semillero"></select>
             </div>
-            <button type="submit">Crear proyecto</button>
+            <button class="boton" type="submit">Crear proyecto</button>
             <p id="aviso-proyecto" class="aviso" role="alert"></p>
           </form>
-
-          <form id="form-asignar" class="formulario">
-            <label for="a-proyecto">Asignar un proyecto a un semillero</label>
-            <div class="fila">
-              <select id="a-proyecto" required></select>
-              <select id="a-semillero" required></select>
-            </div>
-            <button type="submit">Asignar</button>
-            <p id="aviso-asignar" class="aviso" role="alert"></p>
-          </form>
-
-          <form id="form-coinv" class="formulario">
-            <label for="c-proyecto">Agregar un coinvestigador a un proyecto</label>
-            <div class="fila">
-              <select id="c-proyecto" required></select>
-              <select id="c-usuario" required></select>
-            </div>
-            <button type="submit">Agregar</button>
-            <p id="aviso-coinv" class="aviso" role="alert"></p>
-          </form>
+          <details class="desplegable">
+            <summary>Asignar un proyecto a un semillero o agregar un coinvestigador</summary>
+            <form id="form-asignar" class="fila-doble">
+              <label for="a-proyecto">Proyecto</label><select id="a-proyecto"></select>
+              <label for="a-semillero">Semillero</label><select id="a-semillero"></select>
+              <button class="boton peq" type="submit" style="margin-top:14px">Asignar</button>
+              <p id="aviso-asignar" class="aviso" role="alert"></p>
+            </form>
+            <form id="form-coinv">
+              <label for="c-proyecto">Proyecto</label><select id="c-proyecto"></select>
+              <label for="c-usuario">Persona del espacio</label><select id="c-usuario"></select>
+              <button class="boton peq" type="submit" style="margin-top:14px">Agregar coinvestigador</button>
+              <p id="aviso-coinv" class="aviso" role="alert"></p>
+            </form>
+          </details>
         </div>
-        <h3>Proyectos activos</h3>
-        <div id="tabla-proyectos"></div>
       </section>
 
+      <!-- PRODUCTOS -->
+      <section id="sec-productos" class="seccion" hidden>
+        <p class="subtitulo">Artículos, software, informes y otros resultados de este espacio.</p>
+        <div id="tabla-productos"></div>
+        <div class="tarjeta">
+          <h3>Registrar un producto</h3>
+          <form id="form-producto">
+            <label for="pr-titulo">Título</label><input id="pr-titulo" required>
+            <div class="fila">
+              <div><label for="pr-semillero">Semillero</label><select id="pr-semillero" required></select></div>
+              <div><label for="pr-tipologia">Tipo de producto</label><select id="pr-tipologia" required></select></div>
+            </div>
+            <div class="fila">
+              <div><label for="pr-fecha">Fecha del producto</label><input id="pr-fecha" type="date" required></div>
+              <div><label for="pr-enlace">Enlace (opcional)</label><input id="pr-enlace" type="url" placeholder="https://..."></div>
+            </div>
+            <div class="fila">
+              <div><label for="pr-doi">DOI (opcional)</label><input id="pr-doi" placeholder="10.1000/abc123"></div>
+              <div><label for="pr-issn">ISSN (opcional)</label><input id="pr-issn" placeholder="1234-5678" maxlength="9"></div>
+            </div>
+            <label for="pr-resumen">Resumen (opcional)</label><textarea id="pr-resumen" rows="2" maxlength="500"></textarea>
+            <button class="boton" type="submit">Registrar producto</button>
+            <p id="aviso-producto" class="aviso" role="alert"></p>
+          </form>
+        </div>
+        <div class="dos-columnas">
+          <div class="tarjeta">
+            <h3>Agregar un autor</h3>
+            <form id="form-autor">
+              <label for="au-producto">Producto tuyo</label><select id="au-producto" required></select>
+              <label for="au-usuario">Autor</label><select id="au-usuario" required></select>
+              <button class="boton" type="submit">Agregar autor</button>
+              <p id="aviso-autor" class="aviso" role="alert"></p>
+            </form>
+          </div>
+          <div class="tarjeta">
+            <h3>Ya lo cargué en mi CvLAC</h3>
+            <form id="form-cvlac">
+              <label for="cv-producto">Producto</label><select id="cv-producto" required></select>
+              <label for="cv-fecha">Fecha en que lo cargaste</label><input id="cv-fecha" type="date" required>
+              <label for="cv-nombre">Nombre de la evidencia</label><input id="cv-nombre" required minlength="3" placeholder="Pantallazo del CvLAC">
+              <label for="cv-enlace">Enlace a la evidencia</label><input id="cv-enlace" type="url" required placeholder="https://...">
+              <button class="boton" type="submit">Marcar como cargado</button>
+              <p id="aviso-cvlac" class="aviso" role="alert"></p>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- DOCUMENTOS -->
+      <section id="sec-documentos" class="seccion" hidden>
+        <p class="subtitulo">La carta de aprobación del semillero y la certificación del grupo, guardadas como enlaces.</p>
+        <div id="tabla-documentos"></div>
+        <div class="tarjeta" id="bloque-carta" hidden>
+          <h3>Guardar la carta del semillero</h3>
+          <form id="form-carta">
+            <label for="do-nombre">Nombre del documento</label><input id="do-nombre" required minlength="3" placeholder="Carta de aprobación 2026">
+            <label for="do-enlace">Enlace al documento</label><input id="do-enlace" type="url" required placeholder="https://...">
+            <button class="boton" type="submit">Guardar carta</button>
+            <p id="aviso-carta" class="aviso" role="alert"></p>
+          </form>
+        </div>
+        <div class="tarjeta" id="bloque-certificacion" hidden>
+          <h3>Guardar la certificación del grupo</h3>
+          <form id="form-certificacion">
+            <label for="dg-nombre">Nombre del documento</label><input id="dg-nombre" required minlength="3" placeholder="Certificación del grupo 2026">
+            <label for="dg-enlace">Enlace al documento</label><input id="dg-enlace" type="url" required placeholder="https://...">
+            <button class="boton" type="submit">Guardar certificación</button>
+            <p id="aviso-certificacion" class="aviso" role="alert"></p>
+          </form>
+        </div>
+      </section>
+
+      <!-- MIEMBROS -->
+      <section id="sec-miembros" class="seccion" hidden>
+        <div class="tarjeta" id="bloque-codigo" hidden>
+          <h3>Código para unirse</h3>
+          <p class="ayuda">Compártelo con quien deba entrar. Entra como integrante y tú le cambias el papel.</p>
+          <div class="codigo"><b id="codigo-union">-</b>
+            <button type="button" class="boton-claro peq" id="btn-copiar">Copiar</button>
+            <button type="button" class="boton-claro peq" id="btn-renovar">Generar uno nuevo</button></div>
+          <p id="aviso-codigo" class="aviso" role="status"></p>
+        </div>
+        <div class="tarjeta"><h3>Quiénes están aquí</h3><div id="lista-miembros"></div></div>
+        <div class="tarjeta" id="bloque-agregar" hidden>
+          <h3>Agregar a alguien con cuenta</h3>
+          <form id="form-miembro">
+            <div class="fila">
+              <div><label for="m-usuario">Persona</label><select id="m-usuario" required></select></div>
+              <div><label for="m-rol">Papel</label>
+                <select id="m-rol"><option value="integrante">Integrante</option><option value="dinamizador">Dinamizador</option><option value="apoyo">Apoyo</option></select></div>
+            </div>
+            <button class="boton" type="submit">Agregar</button>
+            <p id="aviso-miembro" class="aviso" role="alert"></p>
+          </form>
+        </div>
+        <button type="button" id="btn-salir-espacio" class="boton-claro" style="margin-top:14px">Salir de este espacio</button>
+        <p id="aviso-salir" class="aviso" role="alert"></p>
+      </section>
+
+      <!-- MI PERFIL -->
+      <section id="sec-perfil" class="seccion" hidden>
+        <p class="subtitulo">Tus datos de investigador. El ORCID y el enlace al CvLAC son opcionales.</p>
+        <div class="tarjeta">
+          <form id="form-perfil">
+            <div class="fila">
+              <div><label for="pf-orcid">ORCID</label><input id="pf-orcid" placeholder="0000-0002-1825-0097" maxlength="19"></div>
+              <div><label for="pf-cvlac-fecha">Última actualización de tu CvLAC</label><input id="pf-cvlac-fecha" type="date"></div>
+            </div>
+            <label for="pf-cvlac">Enlace a tu CvLAC</label>
+            <input id="pf-cvlac" type="url" placeholder="https://scienti.minciencias.gov.co/cvlac/...">
+            <button class="boton" type="submit">Guardar mi perfil</button>
+            <p id="aviso-perfil" class="aviso" role="alert"></p>
+          </form>
+        </div>
+        <h3>Mis grupos</h3><div id="tabla-mi-grupo"></div>
+        <h3>Mis semilleros</h3><div id="tabla-mis-semilleros"></div>
+        <h3>Mis proyectos</h3><div id="tabla-mis-proyectos"></div>
+      </section>
+
+      <!-- BITACORA -->
+      <section id="sec-bitacora" class="seccion" hidden>
+        <p class="subtitulo">Los últimos 100 movimientos del sistema. Solo se puede leer: no se edita ni se borra.</p>
+        <div id="tabla-bitacora"></div>
+      </section>
+
+      <!-- CUENTAS -->
+      <section id="sec-admin" class="seccion" hidden>
+        <p class="subtitulo" id="descripcion-rol"></p>
+        <div class="tarjeta">
+          <h3>Crear una cuenta</h3>
+          <form id="form-usuario">
+            <div class="fila">
+              <div><label for="u-nombre">Nombre</label><input id="u-nombre" required></div>
+              <div><label for="u-apellido">Apellido</label><input id="u-apellido" required></div>
+            </div>
+            <label for="u-email">Correo</label><input id="u-email" type="email" required>
+            <div class="fila">
+              <div><label for="u-clave">Clave inicial (mínimo 8)</label><input id="u-clave" type="password" required minlength="8"></div>
+              <div><label for="u-rol">Rol</label><select id="u-rol" required></select></div>
+            </div>
+            <button class="boton" type="submit">Crear cuenta</button>
+            <p id="aviso-usuario" class="aviso" role="alert"></p>
+          </form>
+        </div>
+        <div class="tarjeta" id="bloque-linea" hidden>
+          <h3>Nueva línea de investigación</h3>
+          <form id="form-linea">
+            <label for="l-nombre">Nombre de la línea</label><input id="l-nombre" required minlength="3">
+            <button class="boton" type="submit">Crear línea</button>
+            <p id="aviso-linea" class="aviso" role="alert"></p>
+          </form>
+        </div>
+        <h3>Cuentas</h3><div id="tabla-usuarios"></div>
+      </section>
     </main>
+    <div class="pie-olas"><div class="olas abajo" aria-hidden="true"></div></div>
   </div>
 
+  <script src="/vendor/chartjs/chart.umd.js"></script>
   <script src="app.js"></script>
+  <script src="inicio.js"></script>
+  <script src="semilleros.js"></script>
   <script src="proyectos.js"></script>
-  <script src="perfil.js"></script>
   <script src="productos.js"></script>
+  <script src="documentos.js"></script>
+  <script src="miembros.js"></script>
+  <script src="perfil.js"></script>
+  <script src="bitacora.js"></script>
+  <script src="admin.js"></script>
 </body>
 </html>

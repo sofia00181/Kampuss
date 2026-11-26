@@ -91,13 +91,14 @@ router.put('/cvlac', async (req, res) => {
 router.get('/mis-cosas', async (req, res) => {
   const yo = req.usuario.id;
   try {
-    // Semilleros donde participo activamente, con mi papel en cada uno.
+    // Semilleros donde participo activamente, con mi papel en cada uno (tabla membresia).
     const semilleros = await query(
-      `SELECT s.id, s.nombre, si.rol_semillero AS mi_rol, g.nombre AS grupo
-         FROM semillero_integrante si
-         JOIN semillero s ON s.id = si.semillero_id AND s.activo
+      `SELECT s.id, s.nombre, m.rol_espacio AS mi_rol, g.nombre AS grupo
+         FROM membresia m
+         JOIN espacio e ON e.id = m.espacio_id AND e.semillero_id IS NOT NULL
+         JOIN semillero s ON s.id = e.semillero_id AND s.activo
          LEFT JOIN grupo_investigacion g ON g.id = s.grupo_id
-        WHERE si.usuario_id = $1 AND si.activo ORDER BY s.nombre`,
+        WHERE m.usuario_id = $1 AND m.activo ORDER BY s.nombre`,
       [yo]
     );
     // Proyectos donde estoy (como responsable o coinvestigador).
@@ -108,15 +109,15 @@ router.get('/mis-cosas', async (req, res) => {
         WHERE pi.usuario_id = $1 AND pi.activo ORDER BY p.nombre`,
       [yo]
     );
-    // Mi grupo: el de mis semilleros o aquel al que estoy vinculado en el GrupLAC (sin repetir).
+    // Mis grupos: aquellos de los que soy miembro, o a los que estoy vinculado en el GrupLAC (sin repetir).
     const grupos = await query(
       `SELECT g.id, g.nombre, l.nombre AS linea
          FROM grupo_investigacion g
          JOIN linea_investigacion l ON l.id = g.linea_id
         WHERE g.id IN (
-                SELECT s.grupo_id FROM semillero_integrante si
-                  JOIN semillero s ON s.id = si.semillero_id
-                 WHERE si.usuario_id = $1 AND si.activo AND s.activo AND s.grupo_id IS NOT NULL
+                SELECT e.grupo_id FROM membresia m
+                  JOIN espacio e ON e.id = m.espacio_id AND e.grupo_id IS NOT NULL
+                 WHERE m.usuario_id = $1 AND m.activo
                 UNION
                 SELECT grupo_id FROM vinculacion_gruplac WHERE usuario_id = $1 AND activo
               )
