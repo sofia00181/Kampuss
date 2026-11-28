@@ -1,27 +1,28 @@
 {
-  "name": "server",
-  "version": "1.0.0",
-  "main": "server.js",
-  "type": "module",
-  "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": "Servidor de Kampuss (Express + PostgreSQL)",
-  "dependencies": {
-    "@fontsource/cormorant-garamond": "^5.3.0",
-    "@fontsource/manrope": "^5.3.0",
-    "@fontsource/pinyon-script": "^5.3.0",
-    "@fontsource/ubuntu": "^5.3.0",
-    "bcryptjs": "^3.0.3",
-    "chart.js": "^4.6.2",
-    "dotenv": "^18.0.10",
-    "express": "^5.3.0",
-    "jsonwebtoken": "^9.0.3",
-    "lucide-static": "^1.79.0",
-    "pg": "^8.23.1"
-  }
-}
+
+"name": "server",
+"version": "1.0.0",
+"main": "server.js",
+"type": "module",
+"scripts": {
+"start": "node server.js",
+"dev": "node --watch server.js"
+},
+"keywords": [],
+"author": "",
+"license": "ISC",
+"description": "Servidor de Kampuss (Express + PostgreSQL)",
+"dependencies": {
+"@fontsource/cormorant-garamond": "^5.3.0",
+"@fontsource/manrope": "^5.3.0",
+"@fontsource/pinyon-script": "^5.3.0",
+"@fontsource/ubuntu": "^5.3.0",
+"bcryptjs": "^3.0.3",
+"chart.js": "^4.6.2",
+"dotenv": "^18.0.10",
+"express": "^5.3.0",
+"jsonwebtoken": "^9.0.3",
+"lucide-static": "^1.79.0",
+"nodemailer": "^10.6.1",
+"pg": "^8.23.1"
+ }}
