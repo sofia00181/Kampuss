@@ -21,6 +21,8 @@ import perfilRouter from './routes/perfil.js';
 import evidenciasRouter from './routes/evidencias.js';
 import bitacoraRouter from './routes/bitacora.js';
 import resumenRouter from './routes/resumen.js';
+// enviarAvisosCvlac manda los correos de productos pendientes en el CvLAC
+import { enviarAvisosCvlac } from './avisos.js';
 
 // Carga el .env (quiet: true evita mensajes de aviso en la consola)
 dotenv.config({ quiet: true });
@@ -75,9 +77,23 @@ async function limpiarTokens() {
   }
 }
 
+// Avisos por correo de productos pendientes en el CvLAC (se calculan en avisos.js).
+async function correrAvisos() {
+  try {
+    // n es el numero de correos enviados
+    const n = await enviarAvisosCvlac();
+    if (n > 0) console.log(`Avisos de CvLAC enviados: ${n}`);
+  } catch (e) {
+    // Si falla, solo se anota en la consola: el servidor sigue funcionando
+    console.error('No se pudieron enviar los avisos:', e.message);
+  }
+}
+
 // Enciende el servidor y se queda esperando peticiones en el puerto elegido
 app.listen(PORT, () => {
   console.log(`Kampuss corriendo en http://localhost:${PORT}`);
   limpiarTokens(); // una vez al encender
   setInterval(limpiarTokens, 6 * 60 * 60 * 1000); // y luego cada 6 horas
+  correrAvisos(); // una vez al encender
+  setInterval(correrAvisos, 24 * 60 * 60 * 1000); // y luego cada 24 horas
 });
