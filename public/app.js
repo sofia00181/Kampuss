@@ -234,6 +234,9 @@ conectarFormulario('form-linea-espacios', 'aviso-linea-espacios', async () => {
 function pestanaAuth(entrar) {
   $('form-login').hidden = !entrar;
   $('form-registro').hidden = entrar;
+  // Los formularios de recuperar clave siempre se esconden al cambiar de pestana
+  $('form-olvide').hidden = true;
+  $('form-restablecer').hidden = true;
   $('tab-entrar').classList.toggle('activa', entrar);
   $('tab-registro').classList.toggle('activa', !entrar);
 }
@@ -251,7 +254,7 @@ async function tras(token, usuario) {
 // Formulario de "Entrar": envia correo y clave; si son correctos, abre la plataforma
 $('form-login').addEventListener('submit', async (evento) => {
   evento.preventDefault();
-  $('mensaje').textContent = '';
+  aviso('mensaje', '');
   $('btn-ingresar').disabled = true;
   try {
     const { token, usuario } = await api('/auth/login', {
@@ -261,7 +264,7 @@ $('form-login').addEventListener('submit', async (evento) => {
     $('clave').value = '';
     await tras(token, usuario);
   } catch (error) {
-    $('mensaje').textContent = error.message;
+    aviso('mensaje', error.message);
   } finally {
     $('btn-ingresar').disabled = false;
   }
@@ -285,6 +288,38 @@ $('form-registro').addEventListener('submit', async (evento) => {
   } finally {
     boton.disabled = false;
   }
+});
+
+// ---------- Recuperar la clave ----------
+// "Olvidaste tu clave": esconde el login y muestra el formulario que pide el correo
+$('ir-olvide').addEventListener('click', () => {
+  $('form-login').hidden = true;
+  $('form-olvide').hidden = false;
+});
+// "Volver a entrar": regresa al login
+$('volver-login').addEventListener('click', () => pestanaAuth(true));
+
+// Manda el correo al servidor; la respuesta es la misma exista o no la cuenta
+conectarFormulario('form-olvide', 'aviso-olvide', async () => {
+  const r = await enviarJSON('/auth/olvide', { email: $('o-email').value });
+  return r.mensaje;
+});
+
+// Si la persona llego desde el enlace del correo (la direccion trae ?restablecer=TOKEN), se guarda el token
+const tokenRecuperacion = new URLSearchParams(location.search).get('restablecer');
+if (tokenRecuperacion) {
+  // Muestra solo el formulario de clave nueva (se esconden las pestanas y los demas formularios)
+  $('form-login').hidden = true;
+  $('form-restablecer').hidden = false;
+}
+// Guarda la clave nueva con el token del enlace
+conectarFormulario('form-restablecer', 'aviso-restablecer', async () => {
+  await enviarJSON('/auth/restablecer', { token: tokenRecuperacion, clave: $('n-clave').value });
+  // Quita el token de la direccion para que no quede a la vista, y vuelve al login
+  history.replaceState(null, '', location.pathname);
+  pestanaAuth(true);
+  aviso('mensaje', 'Clave cambiada. Ya puedes entrar con la nueva.', true);
+  return '';
 });
 
 // ---------- Salir ----------

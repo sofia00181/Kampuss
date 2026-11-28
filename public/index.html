@@ -45,6 +45,25 @@
         <input id="clave" type="password" required autocomplete="current-password">
         <button id="btn-ingresar" class="boton boton-ancho" type="submit">Entrar</button>
         <p id="mensaje" class="aviso" role="alert"></p>
+        <!-- Este boton parece un enlace: abre el formulario para pedir el correo de recuperacion -->
+        <button id="ir-olvide" class="enlace" type="button">¿Olvidaste tu clave?</button>
+      </form>
+
+      <!-- Formulario para pedir el enlace de recuperacion (oculto hasta que se pulsa "Olvidaste tu clave") -->
+      <form id="form-olvide" hidden>
+        <label for="o-email">Correo de tu cuenta</label>
+        <input id="o-email" type="email" required autocomplete="email" placeholder="ejemplo@correo.com">
+        <button class="boton boton-ancho" type="submit">Enviarme el enlace</button>
+        <p id="aviso-olvide" class="aviso" role="alert"></p>
+        <button id="volver-login" class="enlace" type="button">Volver a entrar</button>
+      </form>
+
+      <!-- Formulario de clave nueva: se abre solo cuando la persona llega desde el enlace del correo -->
+      <form id="form-restablecer" hidden>
+        <label for="n-clave">Clave nueva (mínimo 8 caracteres)</label>
+        <input id="n-clave" type="password" required minlength="8" autocomplete="new-password">
+        <button class="boton boton-ancho" type="submit">Guardar clave nueva</button>
+        <p id="aviso-restablecer" class="aviso" role="alert"></p>
       </form>
 
       <!-- Formulario de registro (oculto hasta que se elige Registrarme). minlength es el minimo de letras. autocomplete ayuda al navegador a rellenar -->
@@ -332,7 +351,7 @@
             <div class="fila">
               <div><label for="m-usuario">Persona</label><select id="m-usuario" required></select></div>
               <div><label for="m-rol">Papel</label>
-                <select id="m-rol"><option value="integrante">Integrante</option><option value="dinamizador">Dinamizador</option><option value="apoyo">Apoyo</option></select></div>
+                <select id="m-rol"><option value="integrante">Integrante</option><option value="dinamizador">Dinamizador</option><option value="apoyo">Apoyo</option> </select></div>
             </div>
             <button class="boton" type="submit">Agregar</button>
             <p id="aviso-miembro" class="aviso" role="alert"></p>

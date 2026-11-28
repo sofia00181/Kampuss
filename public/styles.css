@@ -284,3 +284,7 @@ details.desplegable summary { cursor: pointer; font-weight: 500; color: var(--ol
 }
 /* Si la persona pidio menos animaciones en su sistema, se quitan las transiciones */
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Boton que se ve como un enlace (por ejemplo "Olvidaste tu clave") */
+.enlace { background: none; border: 0; padding: 0; margin-top: 12px; color: var(--oliva); font: inherit; font-size: 0.95rem; text-decoration: underline; cursor: pointer; }
+.enlace:hover { text-decoration: none; }

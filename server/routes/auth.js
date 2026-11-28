@@ -3,10 +3,15 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-// query habla con la base de datos; requiereLogin revisa el token; registrar deja constancia en la bitacora
-import { query } from '../db.js';
+// crypto es una herramienta que ya trae Node: genera el token al azar y lo convierte en huella (hash)
+import crypto from 'node:crypto';
+// pool abre una conexion propia (para las transacciones); query hace consultas sencillas
+// requiereLogin revisa el token; registrar deja constancia en la bitacora
+import pool, { query } from '../db.js';
 import { requiereLogin } from '../middleware/auth.js';
 import { registrar } from '../bitacora.js';
+// enviarCorreo manda el correo (o lo escribe en la consola si el correo aun no esta configurado)
+import { enviarCorreo } from '../correo.js';
 
 const router = Router();
 
@@ -111,6 +116,95 @@ router.get('/yo', requiereLogin, async (req, res) => {
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: 'Error del servidor.' });
+  }
+});
+
+// ---------- Recuperar la clave ----------
+// El token que viaja en el enlace NO se guarda: en la base solo queda su huella (hash SHA-256, 64 letras y numeros).
+// Asi, si alguien viera la base de datos, no podria usar los enlaces.
+const huella = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
+// POST /api/auth/olvide  { email }  -> manda un enlace de un solo uso, que dura 1 hora
+router.post('/olvide', async (req, res) => {
+  // Se limpia el correo: sin espacios y en minusculas
+  const correo = String(req.body?.email ?? '').trim().toLowerCase();
+  if (!correo) return res.status(400).json({ error: 'Escribe tu correo.' });
+  // La respuesta es SIEMPRE la misma, exista o no la cuenta, para no dar pistas de quien tiene cuenta
+  const respuesta = { mensaje: 'Si ese correo tiene una cuenta, te enviamos un enlace para cambiar la clave. Dura 1 hora.' };
+  try {
+    // Busca la cuenta activa con ese correo
+    const { rows } = await query('SELECT id, nombre FROM usuario WHERE email = $1 AND activo', [correo]);
+    // Si no existe, no se hace nada y se responde igual
+    if (rows.length === 0) return res.json(respuesta);
+    const u = rows[0];
+    // El token es un texto al azar de 64 caracteres: imposible de adivinar
+    const token = crypto.randomBytes(32).toString('hex');
+    // Los enlaces anteriores de esta persona quedan invalidos (se marcan como usados)
+    await query('UPDATE token_recuperacion SET usado = true WHERE usuario_id = $1 AND NOT usado', [u.id]);
+    // Guarda la huella del token nuevo, valido por 1 hora
+    await query(
+      `INSERT INTO token_recuperacion (usuario_id, token_hash, expira_en)
+       VALUES ($1, $2, now() + interval '1 hour')`,
+      [u.id, huella(token)]
+    );
+    // APP_URL es la direccion de la pagina (en el .env); si no esta, se usa la local
+    const enlace = `${process.env.APP_URL || 'http://localhost:4000'}/?restablecer=${token}`;
+    await enviarCorreo({
+      para: correo,
+      asunto: 'Kampuss: cambia tu clave',
+      texto: `Hola ${u.nombre},\n\nPara cambiar tu clave de Kampuss abre este enlace (dura 1 hora y sirve una sola vez):\n${enlace}\n\nSi no fuiste tu, ignora este mensaje: tu clave sigue igual.`,
+    });
+    res.json(respuesta);
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'Error del servidor.' });
+  }
+});
+
+// POST /api/auth/restablecer  { token, clave }  -> cambia la clave si el enlace sirve
+router.post('/restablecer', async (req, res) => {
+  const token = String(req.body?.token ?? '');
+  const clave = String(req.body?.clave ?? '');
+  // La clave nueva debe tener minimo 8 caracteres
+  if (clave.length < 8) return res.status(400).json({ error: 'La clave debe tener minimo 8 caracteres.' });
+  // Se pide una conexion propia para que BEGIN, COMMIT y ROLLBACK ocurran en la misma conexion
+  const cliente = await pool.connect();
+  try {
+    // BEGIN abre la transaccion: o se hace todo o no se hace nada
+    await cliente.query('BEGIN');
+    // El enlace sirve si su huella existe, no se ha usado y no ha vencido.
+    // FOR UPDATE bloquea esa fila para que dos personas no usen el mismo enlace a la vez
+    const { rows } = await cliente.query(
+      `SELECT id, usuario_id FROM token_recuperacion
+        WHERE token_hash = $1 AND NOT usado AND expira_en > now() FOR UPDATE`,
+      [huella(token)]
+    );
+    if (rows.length === 0) {
+      await cliente.query('ROLLBACK');
+      return res.status(400).json({ error: 'El enlace no es valido o ya vencio. Pide uno nuevo.' });
+    }
+    // Cifra la clave nueva y la guarda
+    const hash = await bcrypt.hash(clave, 10);
+    await cliente.query('UPDATE usuario SET password_hash = $1 WHERE id = $2', [hash, rows[0].usuario_id]);
+    // El enlace queda gastado: no se puede usar otra vez
+    await cliente.query('UPDATE token_recuperacion SET usado = true WHERE id = $1', [rows[0].id]);
+    // La bitacora guarda tambien el rol de quien hizo la accion, asi que se busca su nombre
+    const { rows: roles } = await cliente.query(
+      'SELECT r.nombre FROM usuario u JOIN rol r ON r.id = u.rol_id WHERE u.id = $1', [rows[0].usuario_id]
+    );
+    // Deja constancia en la bitacora (la accion la hizo esa misma persona)
+    await registrar(cliente, { id: rows[0].usuario_id, rol: roles[0].nombre }, 'restablecer_clave', 'usuario', rows[0].usuario_id, null);
+    // COMMIT confirma todo
+    await cliente.query('COMMIT');
+    res.json({ ok: true });
+  } catch (e) {
+    // Si algo fallo, ROLLBACK deshace todo
+    await cliente.query('ROLLBACK');
+    console.error(e);
+    res.status(500).json({ error: 'Error del servidor.' });
+  } finally {
+    // Pase lo que pase, la conexion se devuelve
+    cliente.release();
   }
 });
 
