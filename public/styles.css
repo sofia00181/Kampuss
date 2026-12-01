@@ -288,3 +288,18 @@ details.desplegable summary { cursor: pointer; font-weight: 500; color: var(--ol
 /* Boton que se ve como un enlace (por ejemplo "Olvidaste tu clave") */
 .enlace { background: none; border: 0; padding: 0; margin-top: 12px; color: var(--oliva); font: inherit; font-size: 0.95rem; text-decoration: underline; cursor: pointer; }
 .enlace:hover { text-decoration: none; }
+/* ---------- Pantalla de entrada compacta (login y registro) ---------- */
+/* El formulario va arriba y se ve completo sin bajar la pagina; la info queda debajo.
+   Las medidas usan vh (porcentaje de la altura de la ventana) para que quepa tambien en portatiles. */
+#vista-auth { justify-content: flex-start; padding-top: clamp(92px, 15vh, 150px); padding-bottom: 70px; }
+#vista-auth .olas { height: clamp(80px, 13vh, 150px); }
+#vista-auth .olas.abajo { height: clamp(50px, 8vh, 90px); }
+#vista-auth .marca { font-size: clamp(2.8rem, 8vh, 4.2rem); }
+#vista-auth .hoja { margin-top: 8px; padding: 4px 24px 18px; }
+#vista-auth .conmutador { margin: 12px 0 0; }
+#vista-auth label { margin: 8px 0 4px; }
+#vista-auth .lema { margin: 18px 0 0; font-size: 0.95rem; }
+/* Nombre y apellido siempre lado a lado en el registro, para ahorrar altura */
+#vista-auth .fila { grid-template-columns: 1fr 1fr; gap: 0 12px; }
+#vista-auth .aviso { margin: 6px 0 0; }
+#vista-auth .enlace { margin-top: 4px; }
