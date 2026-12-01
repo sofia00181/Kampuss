@@ -27,8 +27,20 @@ Proyecto de la materia Desarrollo de Software II, Universidad del Valle, sede Ca
 ## Cómo correrlo en tu computador
 
 1. Instala Node.js y PostgreSQL.
-2. Crea una base de datos llamada `kampuss` y ejecuta el archivo `db/modelo_kampuss.sql`.
-3. Entra a la carpeta `server` y crea un archivo `.env` con los datos de tu base de datos (este archivo es privado y no se sube a GitHub).
-4. En la carpeta `server`, instala lo necesario con `npm install`.
-5. Crea la cuenta de administrador con `node crear_admin.js`.
-6. Inicia el servidor con `node server.js` y abre `http://localhost:4000` en el navegador.
+2. Crea una base de datos vacía llamada `kampuss`.
+3. En ella ejecuta, en este orden, los dos archivos de la carpeta `db`:
+   1. `estructura_sofia.sql` (crea las 21 tablas, las reglas y los triggers).
+   2. `datos_iniciales.sql` (carga los roles, los permisos y los tipos de producto; sin esto no se puede ni registrar una cuenta).
+4. Entra a la carpeta `server` y crea un archivo `.env` con estos datos (es privado y no se sube a GitHub):
+   - `PORT=4000`
+   - `DATABASE_URL=postgres://postgres:TU_CLAVE@localhost:5432/kampuss`
+   - `JWT_SECRET=una_frase_larga_inventada`
+   - `APP_URL=http://localhost:4000`
+   - Opcional, para que lleguen correos reales: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` y `CORREO_DE`. Si no los pones, el correo solo se escribe en la consola.
+5. En la carpeta `server`, instala lo necesario con `npm install`.
+6. Crea la cuenta de administrador con `node crear_admin.js`.
+7. Inicia el servidor con `node server.js` y abre `http://localhost:4000` en el navegador.
+
+## Importante: cada computador tiene su propia base de datos
+
+Los códigos de unión, las cuentas y los datos que creas viven solo en la base de datos de tu computador. Un código creado en el computador de una persona no existe en el de otra. Para probar la entrada con código, crea el grupo o semillero en tu propia base y usa ese código.
