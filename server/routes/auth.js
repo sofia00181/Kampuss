@@ -147,8 +147,9 @@ router.post('/olvide', async (req, res) => {
        VALUES ($1, $2, now() + interval '1 hour')`,
       [u.id, huella(token)]
     );
-    // APP_URL es la direccion de la pagina (en el .env); si no esta, se usa la local
-    const enlace = `${process.env.APP_URL || 'http://localhost:4000'}/?restablecer=${token}`;
+    // Si APP_URL esta en el .env se usa; si no, se usa la direccion desde la que la persona entro
+    const base = process.env.APP_URL || `${req.protocol}://${req.get('host')}`;
+    const enlace = `${base}/?restablecer=${token}`;
     await enviarCorreo({
       para: correo,
       asunto: 'Kampuss: cambia tu clave',
