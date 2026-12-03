@@ -69,6 +69,7 @@ router.get('/', async (req, res) => {
     // CURRENT_DATE - fecha da los dias transcurridos
     const { rows } = await query(
       `SELECT p.id, p.titulo, p.semillero_id, s.nombre AS semillero, t.nombre AS tipo,
+              pr.nombre AS proyecto, p.enlace_producto,
               to_char(p.fecha_producto, 'YYYY-MM-DD') AS fecha_producto,
               (SELECT string_agg(
                         u.nombre || ' ' || u.apellido || CASE WHEN pa.registrado_cvlac THEN ' (en CvLAC)' ELSE ' (pendiente)' END,
@@ -87,6 +88,7 @@ router.get('/', async (req, res) => {
          FROM producto_investigacion p
          JOIN semillero s ON s.id = p.semillero_id
          JOIN tipologia_producto t ON t.id = p.tipologia_id
+         LEFT JOIN proyecto_investigacion pr ON pr.id = p.proyecto_id
         WHERE p.activo AND p.semillero_id = ANY($2::int[])
         ORDER BY p.fecha_producto DESC, p.titulo`,
       // $1 es mi id (del token) y $2 la lista de semilleros del espacio
@@ -98,7 +100,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-// POST /api/productos  { semillero_id, tipologia_id, titulo, resumen, fecha_producto, enlace_producto, doi, issn }
+// POST /api/productos  { semillero_id, tipologia_id, titulo, resumen, fecha_producto, enlace_producto, doi, issn, proyecto_id (opcional) }
 // Quien lo crea queda como primer autor.
 router.post('/', async (req, res) => {
   // b son los datos del formulario
@@ -106,6 +108,8 @@ router.post('/', async (req, res) => {
   // En un semillero no hace falta elegirlo: es el del espacio.
   const semilleroId = Number(b.semillero_id ?? req.espacio.semillero_id);
   const tipologiaId = Number(b.tipologia_id);
+  // El proyecto es opcional: si no se elige, el producto queda sin proyecto
+  const proyectoId = b.proyecto_id ? Number(b.proyecto_id) : null;
   const titulo = String(b.titulo ?? '').trim();
   // Los campos opcionales vacios se guardan como NULL.
   // El ISSN se pasa a mayusculas porque su ultimo caracter puede ser la letra X
@@ -132,6 +136,17 @@ router.post('/', async (req, res) => {
     if (!(await esDelSemillero(req.usuario, semilleroId))) {
       return res.status(403).json({ error: 'Solo los integrantes del semillero pueden registrar sus productos.' });
     }
+    // Si eligio un proyecto, debe estar activo y asignado a ese mismo semillero
+    if (proyectoId !== null) {
+      const { rows: asignado } = await query(
+        `SELECT 1 FROM proyecto_investigacion p JOIN proyecto_semillero ps ON ps.proyecto_id = p.id
+          WHERE p.id = $1 AND p.activo AND ps.activo AND ps.semillero_id = $2`,
+        [proyectoId, semilleroId]
+      );
+      if (asignado.length === 0) {
+        return res.status(400).json({ error: 'Ese proyecto no esta asignado a ese semillero.' });
+      }
+    }
   } catch (e) {
     return responderError(e, res);
   }
@@ -144,9 +159,9 @@ router.post('/', async (req, res) => {
     // Guarda el producto y devuelve su id y su titulo
     const { rows } = await cliente.query(
       `INSERT INTO producto_investigacion
-         (semillero_id, tipologia_id, titulo, resumen, fecha_producto, enlace_producto, doi, issn, creado_por)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, titulo`,
-      [semilleroId, tipologiaId, titulo, resumen, b.fecha_producto, enlace, doi, issn, req.usuario.id]
+         (semillero_id, tipologia_id, titulo, resumen, fecha_producto, enlace_producto, doi, issn, creado_por, proyecto_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id, titulo`,
+      [semilleroId, tipologiaId, titulo, resumen, b.fecha_producto, enlace, doi, issn, req.usuario.id, proyectoId]
     );
     // Anota a quien lo crea como primer autor
     await cliente.query('INSERT INTO producto_autor (producto_id, usuario_id) VALUES ($1, $2)', [rows[0].id, req.usuario.id]);

@@ -41,6 +41,11 @@ async function puedeGestionar(usuario, proyectoId) {
   return rows.length > 0;
 }
 
+// ¿El texto es un enlace valido? Debe empezar por http:// o https:// y no pasar de 500 caracteres
+function esEnlace(texto) {
+  return /^https?:\/\/\S+$/.test(texto) && texto.length <= 500;
+}
+
 // ¿Esta persona es miembro activo de mi espacio?
 async function esMiembro(espacioId, usuarioId) {
   const { rows } = await query(
@@ -56,14 +61,19 @@ router.get('/', async (req, res) => {
     // string_agg junta varios nombres en un solo texto separado por comas
     // (los semilleros del proyecto y sus coinvestigadores)
     const { rows } = await query(
-      `SELECT p.id, p.nombre, p.fase, to_char(p.fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio,
+      `SELECT p.id, p.nombre, p.fase, p.enlace_proyecto, to_char(p.fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio,
               g.nombre AS grupo, u.nombre || ' ' || u.apellido AS responsable,
               (SELECT string_agg(s.nombre, ', ' ORDER BY s.nombre)
                  FROM proyecto_semillero ps JOIN semillero s ON s.id = ps.semillero_id
                 WHERE ps.proyecto_id = p.id AND ps.activo) AS semilleros,
               (SELECT string_agg(c.nombre || ' ' || c.apellido, ', ' ORDER BY c.apellido)
                  FROM proyecto_integrante pi JOIN usuario c ON c.id = pi.usuario_id
-                WHERE pi.proyecto_id = p.id AND pi.rol = 'coinvestigador' AND pi.activo) AS coinvestigadores
+                WHERE pi.proyecto_id = p.id AND pi.rol = 'coinvestigador' AND pi.activo) AS coinvestigadores,
+              -- Ids de los semilleros del proyecto (la pantalla de productos los usa para filtrar) y productos amarrados
+              (SELECT array_agg(ps.semillero_id) FROM proyecto_semillero ps
+                WHERE ps.proyecto_id = p.id AND ps.activo) AS semillero_ids,
+              (SELECT string_agg(pi2.titulo, ', ' ORDER BY pi2.titulo) FROM producto_investigacion pi2
+                WHERE pi2.proyecto_id = p.id AND pi2.activo) AS productos
          FROM proyecto_investigacion p
          JOIN grupo_investigacion g ON g.id = p.grupo_id
          JOIN usuario u ON u.id = p.usuario_id
@@ -86,6 +96,11 @@ router.get('/', async (req, res) => {
 router.post('/', requiereRolEspacio('lider', 'dinamizador'), async (req, res) => {
   // Saca los datos del formulario
   const { nombre, descripcion, fecha_inicio } = req.body ?? {};
+  // El enlace del proyecto es opcional; si viene, debe empezar por http:// o https://
+  const enlace = req.body?.enlace_proyecto ? String(req.body.enlace_proyecto).trim() : null;
+  if (enlace !== null && !esEnlace(enlace)) {
+    return res.status(400).json({ error: 'El enlace debe empezar por http:// o https:// y tener maximo 500 caracteres.' });
+  }
   // Si no eligio responsable y quien crea es docente, el responsable es el mismo docente
   let responsableId = req.body?.responsable_id ? Number(req.body.responsable_id) : null;
   if (responsableId === null && req.usuario.rol === 'docente') responsableId = req.usuario.id;
@@ -136,9 +151,9 @@ router.post('/', requiereRolEspacio('lider', 'dinamizador'), async (req, res) =>
     await cliente.query('BEGIN');
     // Guarda el proyecto y devuelve su id y su nombre
     const { rows } = await cliente.query(
-      `INSERT INTO proyecto_investigacion (nombre, descripcion, grupo_id, usuario_id, fecha_inicio)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id, nombre`,
-      [String(nombre).trim(), descripcion ? String(descripcion).trim() : null, grupoId, responsableId, fecha_inicio]
+      `INSERT INTO proyecto_investigacion (nombre, descripcion, grupo_id, usuario_id, fecha_inicio, enlace_proyecto)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, nombre`,
+      [String(nombre).trim(), descripcion ? String(descripcion).trim() : null, grupoId, responsableId, fecha_inicio, enlace]
     );
     const proyecto = rows[0];
     // Anota al responsable como integrante del proyecto
@@ -233,6 +248,69 @@ router.post('/:id/integrantes', async (req, res) => {
     // Deja constancia en la bitacora
     await registrar({ query }, req.usuario, 'agregar', 'proyecto_integrante', rows[0].id, `proyecto ${proyectoId}`);
     res.status(201).json(rows[0]);
+  } catch (e) {
+    responderError(e, res);
+  }
+});
+
+// Las cuatro fases que acepta la base de datos y como se muestran
+const FASES = ['formulacion', 'en_ejecucion', 'resultados', 'cerrado'];
+
+// PUT /api/proyectos/:id/fase  { fase }  -> cambia la fase del proyecto (solo administrador o responsable)
+router.put('/:id/fase', async (req, res) => {
+  const proyectoId = Number(req.params.id);
+  const fase = req.body?.fase;
+  if (!Number.isInteger(proyectoId) || !FASES.includes(fase)) {
+    return res.status(400).json({ error: 'Elige una fase valida: formulacion, en_ejecucion, resultados o cerrado.' });
+  }
+  try {
+    // El proyecto debe ser de mi espacio
+    if (!(await proyectoEnEspacio(req.espacio, proyectoId))) {
+      return res.status(404).json({ error: 'Ese proyecto no existe en este espacio.' });
+    }
+    // Solo el administrador o el responsable pueden cambiar la fase
+    if (!(await puedeGestionar(req.usuario, proyectoId))) {
+      return res.status(403).json({ error: 'Solo el administrador o el responsable del proyecto pueden cambiar la fase.' });
+    }
+    // Se lee la fase actual para dejarla anotada en la bitacora
+    const { rows: antes } = await query('SELECT fase FROM proyecto_investigacion WHERE id = $1', [proyectoId]);
+    if (antes[0].fase === fase) {
+      return res.status(400).json({ error: 'El proyecto ya esta en esa fase.' });
+    }
+    const { rows } = await query(
+      'UPDATE proyecto_investigacion SET fase = $1 WHERE id = $2 RETURNING id, nombre, fase',
+      [fase, proyectoId]
+    );
+    await registrar({ query }, req.usuario, 'cambiar_fase', 'proyecto_investigacion', proyectoId, `${antes[0].fase} a ${fase}`);
+    res.json(rows[0]);
+  } catch (e) {
+    responderError(e, res);
+  }
+});
+
+// PUT /api/proyectos/:id/enlace  { enlace_proyecto }  -> cambia el enlace del proyecto (solo administrador o responsable)
+// Si llega vacio, se borra el enlace.
+router.put('/:id/enlace', async (req, res) => {
+  const proyectoId = Number(req.params.id);
+  const enlace = req.body?.enlace_proyecto ? String(req.body.enlace_proyecto).trim() : null;
+  if (!Number.isInteger(proyectoId) || (enlace !== null && !esEnlace(enlace))) {
+    return res.status(400).json({ error: 'El enlace debe empezar por http:// o https:// y tener maximo 500 caracteres.' });
+  }
+  try {
+    // El proyecto debe ser de mi espacio
+    if (!(await proyectoEnEspacio(req.espacio, proyectoId))) {
+      return res.status(404).json({ error: 'Ese proyecto no existe en este espacio.' });
+    }
+    // Solo el administrador o el responsable pueden cambiar el enlace
+    if (!(await puedeGestionar(req.usuario, proyectoId))) {
+      return res.status(403).json({ error: 'Solo el administrador o el responsable del proyecto pueden cambiar el enlace.' });
+    }
+    const { rows } = await query(
+      'UPDATE proyecto_investigacion SET enlace_proyecto = $1 WHERE id = $2 RETURNING id, nombre, enlace_proyecto',
+      [enlace, proyectoId]
+    );
+    await registrar({ query }, req.usuario, 'cambiar_enlace', 'proyecto_investigacion', proyectoId, enlace ?? 'enlace borrado');
+    res.json(rows[0]);
   } catch (e) {
     responderError(e, res);
   }

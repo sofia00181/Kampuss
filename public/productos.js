@@ -2,14 +2,18 @@
 
 // Guarda los productos que llegaron del servidor para usarlos al elegir autores
 let productosCargados = [];
+// Guarda los proyectos del espacio para ofrecer solo los del semillero elegido
+let proyectosCargados = [];
 
 // Carga la tabla de productos y llena las listas de los tres formularios.
 async function cargarProductos() {
-  const [semilleros, tipologias, productos] = await Promise.all([api('/semilleros'), api('/productos/tipologias'), api('/productos')]);
+  const [semilleros, tipologias, productos, proyectos] = await Promise.all([api('/semilleros'), api('/productos/tipologias'), api('/productos'), api('/proyectos')]);
   productosCargados = productos;
+  proyectosCargados = proyectos;
   // Lista de semilleros y de tipos de producto para el formulario "Registrar un producto"
   opciones('pr-semillero', semilleros, 'id', 'nombre');
   opciones('pr-tipologia', tipologias, 'id', (t) => `${t.numeral} ${t.nombre}`, 'Elige el tipo de producto');
+  cargarProyectosDelSemillero();
   // Solo se puede agregar autores a un producto que yo cree (o si soy administradora)
   opciones('au-producto', productos.filter((p) => p.lo_cree || esAdmin()), 'id', 'titulo');
   // Solo puedo marcar como cargado en mi CvLAC un producto donde soy autora y que aun no he marcado
@@ -18,12 +22,21 @@ async function cargarProductos() {
   // Agrega una columna de texto con la alerta (mas de 15 dias sin cargar en el CvLAC)
   const filas = productos.map((p) => ({ ...p, alerta_txt: p.alerta ? 'Falta CvLAC (más de 15 días)' : '-' }));
   tabla('tabla-productos', filas, [
-    ['Producto', 'titulo'], ['Tipo', 'tipo'], ['Semillero', 'semillero'],
-    ['Fecha', 'fecha_producto'], ['Autores', 'autores'], ['Alerta', 'alerta_txt'],
+    ['Producto', 'titulo'], ['Tipo', 'tipo'], ['Semillero', 'semillero'], ['Proyecto', 'proyecto'],
+    ['Fecha', 'fecha_producto'], ['Enlace', 'enlace_producto'], ['Autores', 'autores'], ['Alerta', 'alerta_txt'],
   ]);
 }
 // Registra la funcion para que corra al abrir la pestana "Productos"
 secciones.productos = cargarProductos;
+
+// Llena la lista de proyectos con los que estan asignados al semillero elegido en el formulario.
+function cargarProyectosDelSemillero() {
+  const semilleroId = Number($('pr-semillero').value);
+  const delSemillero = proyectosCargados.filter((p) => (p.semillero_ids ?? []).includes(semilleroId));
+  opciones('pr-proyecto', delSemillero, 'id', 'nombre', 'Sin proyecto');
+}
+// Cuando cambio el semillero, cambian los proyectos que se ofrecen
+$('pr-semillero').addEventListener('change', cargarProyectosDelSemillero);
 
 // Los posibles autores son los integrantes del semillero del producto elegido.
 async function cargarCandidatosAutor() {
@@ -41,6 +54,7 @@ conectarFormulario('form-producto', 'aviso-producto', async () => {
   const p = await enviarJSON('/productos', {
     titulo: $('pr-titulo').value, semillero_id: Number($('pr-semillero').value),
     tipologia_id: Number($('pr-tipologia').value), fecha_producto: $('pr-fecha').value,
+    proyecto_id: $('pr-proyecto').value ? Number($('pr-proyecto').value) : null,
     enlace_producto: $('pr-enlace').value, doi: $('pr-doi').value, issn: $('pr-issn').value, resumen: $('pr-resumen').value,
   });
   await cargarProductos();

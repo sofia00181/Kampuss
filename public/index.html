@@ -235,6 +235,7 @@
               <div><label for="p-fecha">Fecha de inicio</label><input id="p-fecha" type="date" required></div>
               <div><label for="p-responsable">Docente responsable</label><select id="p-responsable" required></select></div>
             </div>
+            <label for="p-enlace">Enlace del proyecto (opcional, por ejemplo Drive o GitHub)</label><input id="p-enlace" type="url" maxlength="500" placeholder="https://">
             <div id="fila-p-semillero" hidden>
               <label for="p-semillero">Asignar a un semillero (opcional)</label><select id="p-semillero"></select>
             </div>
@@ -242,7 +243,7 @@
             <p id="aviso-proyecto" class="aviso" role="alert"></p>
           </form>
           <details class="desplegable">
-            <summary>Asignar un proyecto a un semillero o agregar un coinvestigador</summary>
+            <summary>Asignar un proyecto a un semillero, agregar un coinvestigador, cambiar su fase o su enlace</summary>
             <!-- Asignar un proyecto a un semillero -->
             <form id="form-asignar" class="fila-doble">
               <label for="a-proyecto">Proyecto</label><select id="a-proyecto"></select>
@@ -256,6 +257,20 @@
               <label for="c-usuario">Persona del espacio</label><select id="c-usuario"></select>
               <button class="boton peq" type="submit" style="margin-top:14px">Agregar coinvestigador</button>
               <p id="aviso-coinv" class="aviso" role="alert"></p>
+            </form>
+            <!-- Cambiar la fase de un proyecto -->
+            <form id="form-fase" class="fila-doble">
+              <label for="f-proyecto">Proyecto</label><select id="f-proyecto"></select>
+              <label for="f-fase">Fase</label><select id="f-fase"></select>
+              <button class="boton peq" type="submit" style="margin-top:14px">Cambiar fase</button>
+              <p id="aviso-fase" class="aviso" role="alert"></p>
+            </form>
+            <!-- Cambiar el enlace de un proyecto -->
+            <form id="form-enlace">
+              <label for="l-proyecto">Proyecto</label><select id="l-proyecto"></select>
+              <label for="l-enlace">Enlace (vacio para borrarlo)</label><input id="l-enlace" type="url" maxlength="500" placeholder="https://">
+              <button class="boton peq" type="submit" style="margin-top:14px">Guardar enlace</button>
+              <p id="aviso-enlace" class="aviso" role="alert"></p>
             </form>
           </details>
         </div>
@@ -273,6 +288,7 @@
               <div><label for="pr-semillero">Semillero</label><select id="pr-semillero" required></select></div>
               <div><label for="pr-tipologia">Tipo de producto</label><select id="pr-tipologia" required></select></div>
             </div>
+            <label for="pr-proyecto">Proyecto (opcional)</label><select id="pr-proyecto"></select>
             <div class="fila">
               <div><label for="pr-fecha">Fecha del producto</label><input id="pr-fecha" type="date" required></div>
               <div><label for="pr-enlace">Enlace (opcional)</label><input id="pr-enlace" type="url" placeholder="https://..."></div>

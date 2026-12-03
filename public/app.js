@@ -64,6 +64,19 @@ function aviso(id, texto, bien = false) {
   $(id).classList.toggle('bien', bien);
 }
 
+// Dibuja el contenido de una celda. Si es un enlace http/https, lo vuelve clicable (se abre en otra pestana).
+// Se muestra solo el sitio (por ejemplo drive.google.com) para que un enlace largo no ensanche la tabla;
+// el enlace completo queda en el href y aparece al dejar el cursor encima.
+function celda(valor) {
+  const texto = valor ?? '-';
+  if (/^https?:\/\//.test(String(texto))) {
+    let sitio = String(texto);
+    try { sitio = new URL(String(texto)).hostname; } catch { /* si no se puede leer, se muestra completo */ }
+    return `<a href="${esc(texto)}" target="_blank" rel="noopener noreferrer" title="${esc(texto)}">${esc(sitio)}</a>`;
+  }
+  return esc(texto);
+}
+
 // Dibuja una tabla dentro de un recuadro. columnas = [['Titulo', 'campo'], ...]
 function tabla(id, filas, columnas) {
   if (filas.length === 0) {
@@ -72,7 +85,7 @@ function tabla(id, filas, columnas) {
   }
   const cabeza = columnas.map(([titulo]) => `<th>${esc(titulo)}</th>`).join('');
   const cuerpo = filas
-    .map((f) => `<tr>${columnas.map(([, campo]) => `<td>${esc(f[campo] ?? '-')}</td>`).join('')}</tr>`)
+    .map((f) => `<tr>${columnas.map(([, campo]) => `<td>${celda(f[campo])}</td>`).join('')}</tr>`)
     .join('');
   $(id).innerHTML = `<div class="envoltura"><table class="tabla"><thead><tr>${cabeza}</tr></thead><tbody>${cuerpo}</tbody></table></div>`;
 }
