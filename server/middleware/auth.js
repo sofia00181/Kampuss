@@ -1,29 +1,33 @@
-// auth.js - revisa quien es la persona (si entro con su cuenta) y que puede hacer (su rol y sus permisos).
+// auth.js - revisa quien inicio sesion y que permisos tiene dentro del sistema.
+
 import jwt from 'jsonwebtoken';
 import { query } from '../db.js';
 
-// Revisa que la peticion traiga un token valido (el pase de entrada): Authorization: Bearer <token>
-// Un "middleware" es una funcion que corre ANTES de la ruta: si todo esta bien llama a next() y la ruta sigue
+// Comprueba que la solicitud tenga un token valido para permitir el acceso.
+// El token se envia en la cabecera Authorization con la palabra Bearer.
 export function requiereLogin(req, res, next) {
-  // Lee la cabecera Authorization y le quita la palabra "Bearer " para quedarse solo con el token
+  // Obtiene el token de la cabecera y quita la palabra "Bearer ".
   const cabecera = req.headers.authorization ?? '';
   const token = cabecera.startsWith('Bearer ') ? cabecera.slice(7) : null;
-  // Sin token no hay sesion: 401 quiere decir "no has iniciado sesion"
+
+  // Si no hay token, significa que la persona no ha iniciado sesion.
   if (!token) return res.status(401).json({ error: 'Debes iniciar sesion.' });
+
   try {
-    // Si el token es valido, deja los datos de la persona en req.usuario para que las rutas los usen
+    // Verifica el token y guarda los datos de la persona para usarlos en las rutas.
     req.usuario = jwt.verify(token, process.env.JWT_SECRET); // { id, rol, nivel }
     next();
   } catch {
+    // Si el token no es valido o ya vencio, no permite continuar.
     res.status(401).json({ error: 'La sesion no es valida o ya vencio.' });
   }
 }
 
-// Deja pasar solo a los roles indicados: requiereRol('administrador', 'docente')
-// ...roles recibe todos los nombres de rol que se pongan
+// Permite el acceso solo a los roles que se indiquen.
+// Por ejemplo: requiereRol('administrador', 'docente').
 export function requiereRol(...roles) {
   return (req, res, next) => {
-    // Si el rol de la persona no esta en la lista, 403 quiere decir "no tienes permiso"
+    // Comprueba si el rol de la persona esta dentro de los roles permitidos.
     if (!roles.includes(req.usuario?.rol)) {
       return res.status(403).json({ error: 'No tienes permiso para esto.' });
     }
@@ -31,8 +35,8 @@ export function requiereRol(...roles) {
   };
 }
 
-// Responde si un rol tiene un permiso (tabla rol_permiso). Lo usan requierePermiso y las rutas de espacios.
-// La consulta junta las tablas rol, permiso y rol_permiso; si devuelve una fila, el rol tiene el permiso
+// Consulta si un rol tiene un permiso especifico en la base de datos.
+// Para esto relaciona las tablas rol, permiso y rol_permiso.
 export async function tienePermiso(nombreRol, codigo) {
   const { rows } = await query(
     `SELECT 1 FROM rol_permiso rp
@@ -41,20 +45,23 @@ export async function tienePermiso(nombreRol, codigo) {
       WHERE r.nombre = $1 AND p.codigo = $2`,
     [nombreRol, codigo]
   );
-  // true si el rol tiene el permiso, false si no
+
+  // Devuelve true si encuentra el permiso y false si no lo encuentra.
   return rows.length > 0;
 }
 
-// Deja pasar solo a quien tenga el permiso en la tabla rol_permiso: requierePermiso('crear_semilleros')
-// Revisa el permiso en la base de datos antes de dejar pasar
+// Comprueba que la persona tenga el permiso necesario antes de continuar.
+// Por ejemplo: requierePermiso('crear_semilleros').
 export function requierePermiso(codigo) {
   return async (req, res, next) => {
     try {
+      // Consulta en la base de datos si el rol tiene el permiso solicitado.
       if (!(await tienePermiso(req.usuario.rol, codigo))) {
         return res.status(403).json({ error: 'No tienes permiso para esto.' });
       }
       next();
     } catch (e) {
+      // Si ocurre un error durante la consulta, lo muestra en la consola.
       console.error(e);
       res.status(500).json({ error: 'Error del servidor.' });
     }
