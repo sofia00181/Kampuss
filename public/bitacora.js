@@ -1,13 +1,13 @@
-// bitacora.js - quien hizo que y cuando. Solo la ve el administrador; es de solo lectura.
+// bitacora.js - muestra quien hizo que y cuando. Solo la ve la administradora y no se puede cambiar nada desde aqui.
 
-// Pide al servidor los ultimos 100 movimientos y los dibuja en una tabla.
+// Le pide al servidor los ultimos 100 movimientos y los muestra en una tabla.
 async function cargarBitacora() {
-  // api() manda la peticion con la sesion de quien esta conectado
+  // api() le habla al servidor y le manda quien soy
   const movimientos = await api('/bitacora?limite=100');
-  // Cada par [titulo, campo] es una columna: el titulo se muestra y el campo es el dato que viene del servidor
+  // Cada par [titulo, campo] es una columna: el titulo es lo que se ve arriba y el campo es el dato que trae el servidor
   tabla('tabla-bitacora', movimientos, [['Fecha', 'fecha'], ['Quién', 'usuario'], ['Rol', 'rol'], ['Acción', 'accion'], ['Sobre', 'entidad'], ['Detalle', 'detalle']]);
-  // La primera columna (la fecha) no se parte en dos lineas
+  // Para que la fecha no se parta en dos renglones
   document.querySelectorAll('#tabla-bitacora td:first-child').forEach((td) => (td.style.whiteSpace = 'nowrap'));
 }
-// Registra esta funcion para que se ejecute al abrir la pestana Bitacora
+// Asi, cuando se abre la pestana Bitacora, se carga esta tabla
 secciones.bitacora = cargarBitacora;
