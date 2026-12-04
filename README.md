@@ -41,6 +41,3 @@ Proyecto de la materia Desarrollo de Software II, Universidad del Valle, sede Ca
 6. Crea la cuenta de administrador con `node crear_admin.js`.
 7. Inicia el servidor con `node server.js` y abre `http://localhost:4000` en el navegador.
 
-## Importante: cada computador tiene su propia base de datos
-
-Los códigos de unión, las cuentas y los datos que creas viven solo en la base de datos de tu computador. Un código creado en el computador de una persona no existe en el de otra. Para probar la entrada con código, crea el grupo o semillero en tu propia base y usa ese código.
