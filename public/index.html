@@ -1,42 +1,43 @@
 <!DOCTYPE html>
-<!-- index.html - la unica pagina de Kampuss. Tiene 3 vistas (entrar, elegir espacio y panel); el JavaScript muestra una y oculta las otras. "hidden" quiere decir "escondido". -->
-<!-- Cabecera: cosas que el navegador necesita antes de mostrar la pagina -->
+<!-- index.html - Es la página principal de Kampuss. Contiene las tres pantallas: iniciar sesión, elegir espacio y el panel principal. -->
+<!-- El JavaScript se encarga de mostrar la pantalla que corresponde en cada momento. -->
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <!-- Hace que la pagina se ajuste al ancho del celular -->
+  <!-- Permite que la página se adapte al tamaño de la pantalla, especialmente en celulares. -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <!-- El nombre que sale en la pestana del navegador, y debajo su iconito -->
+  <!-- Define el nombre y el icono que aparecen en la pestaña del navegador. -->
   <title>Kampuss</title>
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <!-- Color de la barra de arriba del navegador en el celular -->
+  <!-- Establece el color de la barra superior del navegador en dispositivos móviles. -->
   <meta name="theme-color" content="#55711f">
-  <!-- Las letras (Pinyon Script para los titulos y Ubuntu para el texto) vienen de la carpeta vendor del servidor, asi funcionan sin internet -->
+  <!-- Carga los tipos de letra que utiliza Kampuss desde el servidor, para que también funcionen sin internet. -->
   <link rel="stylesheet" href="/vendor/fuentes/pinyon-script/400.css">
   <link rel="stylesheet" href="/vendor/fuentes/ubuntu/400.css">
   <link rel="stylesheet" href="/vendor/fuentes/ubuntu/500.css">
   <link rel="stylesheet" href="/vendor/fuentes/ubuntu/700.css">
-  <!-- Los colores, tamanos y formas de Kampuss estan en styles.css -->
+  <!-- Carga los estilos generales de la página, como los colores, tamaños y formas. -->
   <link rel="stylesheet" href="styles.css">
 </head>
-<!-- Cuerpo: lo que se ve en pantalla -->
+<!-- Aquí comienza el contenido que se muestra en la página. -->
 <body>
 
-  <!-- Vista 1: entrar o registrarme -->
-  <!-- Las olas son solo adorno (aria-hidden las esconde de los lectores de pantalla) -->
+  <!-- Primera pantalla: permite iniciar sesión o registrarse. -->
+  <!-- Las olas son elementos decorativos y no se muestran a los lectores de pantalla. -->
   <main id="vista-auth" class="pantalla">
     <div class="olas" aria-hidden="true"></div>
     <div class="olas abajo" aria-hidden="true"></div>
     <h1 class="marca">Kampuss</h1>
 
     <div class="hoja">
-      <!-- Interruptor Entrar / Registrarme (app.js cambia cual formulario se ve) -->
+      <!-- Permite cambiar entre los formularios para entrar y registrarse. app.js controla cuál se muestra. -->
       <div class="conmutador" role="tablist">
         <button type="button" id="tab-entrar" class="activa" role="tab">Entrar</button>
         <button type="button" id="tab-registro" role="tab">Registrarme</button>
       </div>
 
-      <!-- Formulario para entrar. Cada label se une con su campo por el for y el id. required quiere decir "obligatorio" -->
+      <!-- Formulario para iniciar sesión. Cada label se relaciona con su campo mediante el for y el id. -->
+      <!-- La propiedad required indica que el campo debe completarse. -->
       <form id="form-login">
         <label for="email">Correo</label>
         <input id="email" type="email" required autocomplete="username" placeholder="ejemplo@correo.com">
@@ -44,11 +45,12 @@
         <input id="clave" type="password" required autocomplete="current-password">
         <button id="btn-ingresar" class="boton boton-ancho" type="submit">Entrar</button>
         <p id="mensaje" class="aviso" role="alert"></p>
-        <!-- Este boton se ve como un enlace: abre el formulario para pedir el correo de recuperacion -->
+        <!-- Este botón abre el formulario para solicitar la recuperación de la clave. -->
         <button id="ir-olvide" class="enlace" type="button">¿Olvidaste tu clave?</button>
       </form>
 
-      <!-- Formulario para pedir el enlace de recuperacion (escondido hasta que se pulsa "Olvidaste tu clave") -->
+      <!-- Formulario para solicitar el enlace de recuperación de la clave. -->
+      <!-- Permanece oculto hasta que la persona selecciona "¿Olvidaste tu clave?". -->
       <form id="form-olvide" hidden>
         <label for="o-email">Correo de tu cuenta</label>
         <input id="o-email" type="email" required autocomplete="email" placeholder="ejemplo@correo.com">
@@ -57,7 +59,7 @@
         <button id="volver-login" class="enlace" type="button">Volver a entrar</button>
       </form>
 
-      <!-- Formulario de clave nueva: solo se abre cuando la persona llega desde el enlace del correo -->
+      <!-- Formulario para establecer una clave nueva. Se muestra cuando la persona llega desde el enlace recibido por correo. -->
       <form id="form-restablecer" hidden>
         <label for="n-clave">Clave nueva (mínimo 8 caracteres)</label>
         <input id="n-clave" type="password" required minlength="8" autocomplete="new-password">
@@ -65,7 +67,8 @@
         <p id="aviso-restablecer" class="aviso" role="alert"></p>
       </form>
 
-      <!-- Formulario de registro (escondido hasta que se elige Registrarme). minlength es el minimo de letras. autocomplete ayuda al navegador a llenar los datos -->
+      <!-- Formulario para crear una cuenta nueva. Empieza oculto y aparece al seleccionar "Registrarme". -->
+      <!-- minlength establece la cantidad mínima de caracteres y autocomplete ayuda a completar los datos. -->
       <form id="form-registro" hidden>
         <div class="fila">
           <div><label for="r-nombre">Nombre</label><input id="r-nombre" required minlength="2" autocomplete="given-name"></div>
@@ -81,21 +84,22 @@
       </form>
     </div>
 
-    <!-- Frase de abajo: va DEBAJO de los formularios para que el formulario se vea completo sin bajar la pagina -->
+    <!-- Frase que aparece debajo de los formularios y hace parte de la presentación de Kampuss. -->
     <p class="lema">Cada semillero, proyecto y producto de investigación, en un solo lugar.</p>
   </main>
 
-  <!-- Vista 2: elige tu espacio -->
+  <!-- Segunda pantalla: permite elegir el grupo o semillero al que se desea ingresar. -->
   <main id="vista-espacios" class="pantalla" hidden>
     <div class="olas" aria-hidden="true"></div>
     <div class="olas abajo" aria-hidden="true"></div>
     <h1 class="titulo-grande">Elige tu espacio</h1>
     <p class="lema" id="saludo-espacios">Cada grupo o semillero es un espacio aparte: lo que pasa en uno no se ve en el otro.</p>
 
-    <!-- Aqui app.js dibuja las tarjetas de los espacios donde estoy -->
+    <!-- Aquí app.js muestra las tarjetas de los grupos y semilleros a los que pertenece la persona. -->
     <div id="rejilla-espacios" class="rejilla-espacios"></div>
 
-    <!-- Tres cajas: unirme con codigo, crear un espacio y crear una linea. Las dos ultimas empiezan escondidas y app.js las muestra segun el rol de la persona -->
+    <!-- En esta parte están las opciones para unirse o crear espacios y líneas de investigación. -->
+    <!-- Los formularios de creación empiezan ocultos y se muestran según los permisos del rol. -->
     <div class="acciones-espacio">
       <section class="hoja">
         <h3>Unirme con código</h3>
@@ -108,7 +112,7 @@
         </form>
       </section>
 
-      <!-- Crear un espacio: solo lo ven los roles que tienen permiso -->
+      <!-- Formulario para crear un grupo o semillero. Solo aparece para los roles que tienen permiso. -->
       <section class="hoja" id="bloque-crear-espacio" hidden>
         <h3>Crear un espacio</h3>
         <form id="form-espacio">
@@ -116,7 +120,7 @@
           <select id="e-tipo"><option value="grupo">Grupo de investigación</option><option value="semillero">Semillero</option></select>
           <label for="e-nombre">Nombre</label>
           <input id="e-nombre" required minlength="3">
-          <!-- Campos que cambian segun se cree un grupo o un semillero -->
+          <!-- Estos campos cambian dependiendo de si se va a crear un grupo o un semillero. -->
           <div id="campos-grupo">
             <label for="e-linea">Línea de investigación</label>
             <select id="e-linea"></select>
@@ -134,7 +138,8 @@
         </form>
       </section>
 
-      <!-- Crear una linea de investigacion: solo la administradora (hace falta una linea antes de crear un grupo) -->
+      <!-- Formulario para registrar una nueva línea de investigación. Esta opción solo está disponible para la administradora. -->
+      <!-- Es necesario tener una línea registrada antes de crear un grupo. -->
       <section class="hoja" id="bloque-linea-espacios" hidden>
         <h3>Nueva línea de investigación</h3>
         <p class="ayuda">Antes de crear un grupo tiene que existir su línea. Solo la administradora la crea.</p>
@@ -146,12 +151,12 @@
         </form>
       </section>
     </div>
-    <!-- Cerrar sesion desde esta pantalla -->
+    <!-- Permite cerrar la sesión desde la pantalla donde se elige el espacio. -->
     <button type="button" id="btn-salir-espacios" class="boton-claro" style="margin-top:26px">Cerrar sesión</button>
   </main>
 
-  <!-- Vista 3: el panel de un espacio -->
-  <!-- Parte de arriba del panel: el espacio donde estoy (se puede cambiar), el titulo de la seccion y mis datos -->
+  <!-- Tercera pantalla: contiene el panel principal del espacio seleccionado. -->
+  <!-- En la parte superior se muestra el espacio activo, la sección abierta y los datos de la persona. -->
   <div id="vista-panel" hidden>
     <header class="cabecera">
       <div class="olas" aria-hidden="true"></div>
@@ -170,7 +175,8 @@
       </div>
     </header>
 
-    <!-- Menu de pestanas. data-vista dice cual seccion abre; data-espacio y data-solo dicen quien la ve (por ejemplo, la Bitacora solo la ve la administradora) -->
+    <!-- Menú de navegación entre las secciones de Kampuss. -->
+    <!-- data-vista indica qué sección se abre; data-espacio y data-solo indican en cuáles espacios y roles aparece cada pestaña. -->
     <nav class="menu" id="menu" aria-label="Secciones">
       <button type="button" class="pestana activa" data-vista="inicio">Inicio</button>
       <button type="button" class="pestana" data-vista="semilleros" data-espacio="grupo">Semilleros</button>
@@ -183,7 +189,8 @@
       <button type="button" class="pestana" data-vista="admin" data-solo="monitor,docente,administrador">Cuentas</button>
     </nav>
 
-    <!-- Zona de contenido: hay una seccion por cada pestana y solo se ve una a la vez. Los scripts de abajo llenan las tablas y las listas -->
+    <!-- Aquí se encuentra el contenido de cada pestaña. Solo se muestra una sección a la vez. -->
+    <!-- Los archivos JavaScript se encargan de cargar la información en las tablas, listas y formularios. -->
     <main class="contenido">
       <!-- INICIO -->
       <section id="sec-inicio" class="seccion">
@@ -192,7 +199,7 @@
         <div class="dos-columnas">
           <div class="tarjeta">
             <h3>Productos por tipo</h3>
-            <!-- canvas es el espacio en blanco donde se dibuja la grafica -->
+            <!-- Este canvas es el espacio donde se dibuja la gráfica de productos. -->
             <div class="grafica"><canvas id="grafica-tipos" role="img" aria-label="Productos por tipo"></canvas></div>
             <p id="vacio-grafica" class="vacio" hidden>Cuando registres productos, aquí verás cuántos hay de cada tipo.</p>
           </div>
@@ -203,7 +210,7 @@
         </div>
       </section>
 
-      <!-- SEMILLEROS (solo se ve dentro de un grupo) -->
+      <!-- SEMILLEROS: esta sección solo aparece cuando se está dentro de un grupo. -->
       <section id="sec-semilleros" class="seccion" hidden>
         <p class="subtitulo">Los semilleros de este grupo. Entra a uno para ver solo lo suyo.</p>
         <div id="rejilla-semilleros" class="rejilla"></div>
@@ -244,28 +251,28 @@
           </form>
           <details class="desplegable">
             <summary>Asignar un proyecto a un semillero, agregar un coinvestigador, cambiar su fase o su enlace</summary>
-            <!-- Poner un proyecto en un semillero -->
+            <!-- Formulario para relacionar un proyecto con un semillero. -->
             <form id="form-asignar" class="fila-doble">
               <label for="a-proyecto">Proyecto</label><select id="a-proyecto"></select>
               <label for="a-semillero">Semillero</label><select id="a-semillero"></select>
               <button class="boton peq" type="submit" style="margin-top:14px">Asignar</button>
               <p id="aviso-asignar" class="aviso" role="alert"></p>
             </form>
-            <!-- Agregar a otra persona que investiga en el proyecto -->
+            <!-- Formulario para agregar a otra persona que participa en el proyecto como coinvestigadora. -->
             <form id="form-coinv">
               <label for="c-proyecto">Proyecto</label><select id="c-proyecto"></select>
               <label for="c-usuario">Persona del espacio</label><select id="c-usuario"></select>
               <button class="boton peq" type="submit" style="margin-top:14px">Agregar coinvestigador</button>
               <p id="aviso-coinv" class="aviso" role="alert"></p>
             </form>
-            <!-- Cambiar la fase de un proyecto -->
+            <!-- Formulario para actualizar la fase en la que se encuentra un proyecto. -->
             <form id="form-fase" class="fila-doble">
               <label for="f-proyecto">Proyecto</label><select id="f-proyecto"></select>
               <label for="f-fase">Fase</label><select id="f-fase"></select>
               <button class="boton peq" type="submit" style="margin-top:14px">Cambiar fase</button>
               <p id="aviso-fase" class="aviso" role="alert"></p>
             </form>
-            <!-- Cambiar el enlace de un proyecto -->
+            <!-- Formulario para actualizar el enlace relacionado con un proyecto. -->
             <form id="form-enlace">
               <label for="l-proyecto">Proyecto</label><select id="l-proyecto"></select>
               <label for="l-enlace">Enlace (vacio para borrarlo)</label><input id="l-enlace" type="url" maxlength="500" placeholder="https://">
@@ -305,7 +312,7 @@
         <div class="dos-columnas">
           <div class="tarjeta">
             <h3>Agregar un autor</h3>
-            <!-- Agregar un autor a un producto -->
+            <!-- Permite relacionar otro autor con uno de los productos registrados por la persona. -->
             <form id="form-autor">
               <label for="au-producto">Producto tuyo</label><select id="au-producto" required></select>
               <label for="au-usuario">Autor</label><select id="au-usuario" required></select>
@@ -315,7 +322,7 @@
           </div>
           <div class="tarjeta">
             <h3>Ya lo cargué en mi CvLAC</h3>
-            <!-- Marcar que ya cargue el producto en mi CvLAC, con su prueba -->
+            <!-- Permite indicar que un producto ya fue registrado en CvLAC y guardar el enlace de su evidencia. -->
             <form id="form-cvlac">
               <label for="cv-producto">Producto</label><select id="cv-producto" required></select>
               <label for="cv-fecha">Fecha en que lo cargaste</label><input id="cv-fecha" type="date" required>
@@ -399,7 +406,7 @@
         <h3>Mis proyectos</h3><div id="tabla-mis-proyectos"></div>
       </section>
 
-      <!-- BITACORA -->
+      <!-- BITÁCORA -->
       <section id="sec-bitacora" class="seccion" hidden>
         <p class="subtitulo">Los últimos 100 movimientos del sistema. Solo se puede leer: no se edita ni se borra.</p>
         <div id="tabla-bitacora"></div>
@@ -435,11 +442,12 @@
         <h3>Cuentas</h3><div id="tabla-usuarios"></div>
       </section>
     </main>
-    <!-- Olas de adorno al final de la pagina -->
+    <!-- Elementos decorativos que aparecen al final del panel. -->
     <div class="pie-olas"><div class="olas abajo" aria-hidden="true"></div></div>
   </div>
 
-  <!-- Los scripts van al final para que la pagina ya este lista cuando corran. Primero la libreria de graficas y app.js (lo que usan todas las secciones); despues un archivo por cada seccion -->
+  <!-- Los scripts se cargan al final para que el contenido de la página ya esté disponible. -->
+  <!-- Primero se carga la librería de gráficas, después app.js y finalmente los archivos de cada sección. -->
   <script src="/vendor/chartjs/chart.umd.js"></script>
   <script src="app.js"></script>
   <script src="inicio.js"></script>
