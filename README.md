@@ -28,9 +28,10 @@ Proyecto de la materia Desarrollo de Software II, Universidad del Valle, sede Ca
 
 1. Instala Node.js y PostgreSQL.
 2. Crea una base de datos vacía llamada `kampuss`.
-3. En ella ejecuta, en este orden, los dos archivos de la carpeta `db`:
-   1. `estructura_sofia.sql` (crea las 21 tablas, las reglas y los triggers).
-   2. `datos_iniciales.sql` (carga los roles, los permisos y los tipos de producto; sin esto no se puede ni registrar una cuenta).
+3. En ella ejecuta, en este orden, los archivos de la carpeta `db`:
+   1. `estructura_sofia.sql` (crea las tablas, las reglas y los triggers).
+   2. `06_enlace_proyecto.sql` (agrega el enlace opcional de los proyectos).
+   3. `datos_iniciales.sql` (carga los roles, los permisos y los tipos de producto; sin esto no se puede ni registrar una cuenta).
 4. Entra a la carpeta `server` y crea un archivo `.env` con estos datos (es privado y no se sube a GitHub):
    - `PORT=4000`
    - `DATABASE_URL=postgres://postgres:TU_CLAVE@localhost:5432/kampuss`
