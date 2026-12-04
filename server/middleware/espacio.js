@@ -1,22 +1,22 @@
 // middleware/espacio.js - el "portero" de los espacios (grupos y semilleros).
-// El navegador manda en cada peticion la cabecera  X-Espacio-Id: <numero>  (el espacio donde esta trabajando).
-// Ese numero NUNCA se cree: aqui se comprueba en la base que la persona de verdad pertenezca a ese espacio.
+// En cada peticion el navegador manda la cabecera  X-Espacio-Id: <numero>  (el espacio donde esta trabajando).
+// Ese numero NUNCA se cree: aqui se comprueba en la base de datos que la persona de verdad pertenezca a ese espacio.
 import { query } from '../db.js';
 
 // Deja pasar si la persona es miembro activo del espacio (o es administradora de la plataforma).
-// Si pasa, deja el espacio en req.espacio:
+// Si pasa, deja los datos del espacio en req.espacio:
 //   { id, tipo, nombre, grupo_id, semillero_id, rol, semilleros }
 //   rol        = su papel en este espacio (la administradora cuenta siempre como 'lider')
-//   semilleros = lista de ids de semilleros que abarca el espacio (el propio semillero, o los del grupo)
+//   semilleros = lista de los numeros (id) de los semilleros que abarca el espacio (el propio semillero, o los del grupo)
 export async function requiereEspacio(req, res, next) {
   // Lee el numero de espacio que mando el navegador en la cabecera X-Espacio-Id
   const espacioId = Number.parseInt(req.get('X-Espacio-Id'), 10);
-  // Si no mando un numero valido, 400 significa "peticion incompleta"
+  // Si no mando un numero valido, 400 quiere decir "peticion incompleta"
   if (!Number.isInteger(espacioId)) {
     return res.status(400).json({ error: 'Falta elegir el espacio de trabajo.' });
   }
   try {
-    // Busca el espacio y, si la persona es miembro activo, su papel en el (LEFT JOIN: si no es miembro, el papel queda vacio)
+    // Busca el espacio y, si la persona es miembro activo, su papel en el (el LEFT JOIN hace que, si no es miembro, el papel quede vacio)
     const { rows } = await query(
       `SELECT v.id, v.tipo, v.nombre, v.grupo_id, v.semillero_id, m.rol_espacio
          FROM vista_espacio v
@@ -30,7 +30,7 @@ export async function requiereEspacio(req, res, next) {
 
     // La administradora de la plataforma puede entrar a cualquier espacio
     const esAdmin = req.usuario.rol === 'administrador';
-    // Si no es miembro y no es administradora, 403 significa "no tienes permiso"
+    // Si no es miembro y no es administradora, 403 quiere decir "no tienes permiso"
     if (!e.rol_espacio && !esAdmin) {
       return res.status(403).json({ error: 'No perteneces a este espacio.' });
     }
@@ -64,10 +64,10 @@ export async function requiereEspacio(req, res, next) {
 
 // Deja pasar solo a ciertos papeles dentro del espacio: requiereRolEspacio('lider', 'dinamizador')
 // Va DESPUES de requiereEspacio.
-// Devuelve un middleware que solo deja pasar a los papeles indicados
+// Solo deja pasar a los papeles indicados
 export function requiereRolEspacio(...papeles) {
   return (req, res, next) => {
-    // Si su papel en el espacio no esta en la lista, 403
+    // Si su papel en el espacio no esta en la lista, 403 (no tiene permiso)
     if (!papeles.includes(req.espacio?.rol)) {
       return res.status(403).json({ error: 'Tu papel en este espacio no permite esta accion.' });
     }
