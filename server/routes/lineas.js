@@ -1,6 +1,7 @@
-// routes/lineas.js - las lineas de investigacion: listarlas (todos) y crearlas (solo la administradora).
 
-// Router crea el grupo de rutas; query habla con la base; los demas son control de sesion, de errores y bitacora
+// lineas.js - permite consultar las lineas de investigacion y registrar nuevas.
+// Cualquier usuario con sesion iniciada puede consultarlas, pero solo la administradora puede crearlas.
+
 import { Router } from 'express';
 import { query } from '../db.js';
 import { requiereLogin, requiereRol } from '../middleware/auth.js';
@@ -8,40 +9,50 @@ import { responderError } from '../errores.js';
 import { registrar } from '../bitacora.js';
 
 const router = Router();
-// Todas las rutas de este archivo exigen haber iniciado sesion
+
+// Para utilizar estas rutas, primero hay que iniciar sesion.
 router.use(requiereLogin);
 
-// GET /api/lineas
+// GET /api/lineas -> muestra todas las lineas de investigacion.
 router.get('/', async (req, res) => {
   try {
-    // Lee todas las lineas de investigacion, ordenadas por nombre
+    // Consulta las lineas guardadas en la base de datos y las organiza por nombre.
     const { rows } = await query('SELECT id, nombre FROM linea_investigacion ORDER BY nombre');
+
+    // Devuelve la lista de lineas.
     res.json(rows);
   } catch (e) {
+    // Si ocurre un error en la consulta, lo maneja esta funcion.
     responderError(e, res);
   }
 });
 
-// POST /api/lineas  { nombre }   (solo administrador)
+// POST /api/lineas -> permite registrar una nueva linea de investigacion.
+// Esta accion solamente la puede realizar la administradora.
 router.post('/', requiereRol('administrador'), async (req, res) => {
-  // Toma el nombre que mando la pagina y le quita los espacios de los lados
+  // Recibe el nombre del formulario y quita los espacios sobrantes.
   const nombre = String(req.body?.nombre ?? '').trim();
-  // Si el nombre llego vacio, 400 significa "datos incompletos"
+
+  // Si el nombre esta vacio, devuelve un mensaje indicando que falta ese dato.
   if (!nombre) return res.status(400).json({ error: 'Falta el nombre.' });
+
   try {
-    // Guarda la linea nueva y devuelve su id y nombre
+    // Guarda la nueva linea y devuelve su id y su nombre.
     const { rows } = await query(
       'INSERT INTO linea_investigacion (nombre, creado_por) VALUES ($1, $2) RETURNING id, nombre',
       [nombre, req.usuario.id]
     );
-    // Deja constancia en la bitacora de quien creo la linea
+
+    // Registra en la bitacora quien creo la linea de investigacion.
     await registrar({ query }, req.usuario, 'crear', 'linea_investigacion', rows[0].id, nombre);
-    // 201 significa "creado"
+
+    // Devuelve el registro creado. El codigo 201 indica que se creo correctamente.
     res.status(201).json(rows[0]);
   } catch (e) {
+    // Si ocurre algun error, lo convierte en una respuesta para el usuario.
     responderError(e, res);
   }
 });
 
-// Exporta el router para que server.js lo use
+// Exporta las rutas para que server.js pueda utilizarlas.
 export default router;
