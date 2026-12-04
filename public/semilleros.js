@@ -1,18 +1,25 @@
-// semilleros.js - dentro de un GRUPO: los semilleros que lo forman. Se puede entrar a cada uno.
 
-// Dibuja una tarjeta por cada semillero del grupo donde estoy.
+// semilleros.js - muestra los semilleros que pertenecen al grupo donde estoy y permite entrar a ellos.
+
+// Consulta los semilleros del grupo y la informacion del espacio activo.
 async function cargarSemilleros() {
   const [semilleros, activo] = await Promise.all([api('/semilleros'), api('/espacios/activo')]);
-  // Para cada semillero guarda su espacio (si yo estoy en el, puedo entrar)
+
+  // Relaciona cada semillero con el espacio al que pertenece.
   const espacioDe = new Map(activo.semilleros_del_grupo.map((s) => [s.id, s.espacio_id]));
-  // Lista de los espacios donde ya soy miembro
+
+  // Guarda los identificadores de los espacios en los que ya estoy registrado.
   const miosIds = new Set(misEspacios.map((e) => e.id));
+
+  // Muestra una tarjeta por cada semillero o un mensaje si el grupo todavia no tiene ninguno.
   $('rejilla-semilleros').innerHTML = semilleros.length
     ? semilleros.map((s) => {
         const eid = espacioDe.get(s.id);
-        // Solo puedo entrar si soy miembro de ese semillero o si soy administradora
+
+        // Comprueba si puedo entrar al semillero porque soy integrante o administradora.
         const puedeEntrar = eid && (miosIds.has(eid) || esAdmin());
-        // La tarjeta muestra el tipo, el nombre, la lider y el objetivo del semillero
+
+        // Cada tarjeta muestra el tipo de semillero, su nombre, lider y objetivo.
         return `<article class="espacio" style="cursor:default">
           <div class="etiquetas"><span class="etiqueta semillero">${s.tipo === 'exploracion' ? 'Exploración' : 'Profundización'}</span></div>
           <h3>${esc(s.nombre)}</h3>
@@ -22,22 +29,29 @@ async function cargarSemilleros() {
         </article>`;
       }).join('')
     : '<p class="vacio">Este grupo todavía no tiene semilleros.</p>';
-  // Cada boton "Entrar al semillero" me pasa a ese semillero
+
+  // Agrega el evento a cada boton para poder entrar al semillero seleccionado.
   document.querySelectorAll('[data-entrar]').forEach((b) => b.addEventListener('click', () => entrarEspacio(Number(b.dataset.entrar))));
-  // El formulario para crear semilleros solo lo ve quien lidera el grupo y tiene permiso de crear
+
+  // El formulario para crear semilleros solo aparece si soy lider del grupo y tengo permiso.
   $('bloque-crear-semillero').hidden = !(esLider() && puedeCrearEspacios());
 }
-// Hace que todo esto se cargue cuando se abre la pestana "Semilleros"
+
+// Carga los semilleros cuando entro a esa seccion.
 secciones.semilleros = cargarSemilleros;
 
-// Formulario "Crear un semillero en este grupo": crea el semillero y muestra su codigo para unirse
+// Crea un nuevo semillero dentro del grupo donde estoy.
 conectarFormulario('form-semillero', 'aviso-semillero', async () => {
   const s = await enviarJSON('/espacios', {
     tipo: 'semillero', nombre: $('s-nombre').value, tipo_semillero: $('s-tipo').value,
     objetivo: $('s-objetivo').value, grupo_espacio_id: espacio.id,
   });
-  // Vuelve a pedir mis espacios para que el semillero nuevo salga en la lista
+
+  // Actualiza la lista de mis espacios para incluir el semillero que acabo de crear.
   misEspacios = await api('/espacios/mis');
+
+  // Recarga las tarjetas para mostrar el nuevo semillero.
   await cargarSemilleros();
+
   return `Semillero creado: ${s.nombre}. Su código de unión: ${s.codigo_union}.`;
 });
