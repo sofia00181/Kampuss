@@ -1,5 +1,9 @@
-// routes/resumen.js - los datos del tablero de Inicio: cifras, productos por tipo y mis pendientes de CvLAC.
-// Router crea el grupo de rutas; query habla con la base; los demas son control de sesion, de espacio y de errores
+
+// resumen.js - obtiene los datos que se muestran en el Inicio de Kampuss:
+// las cifras del espacio, los productos por tipo y los pendientes de CvLAC.
+
+// Router organiza las rutas y query permite hacer consultas a la base de datos.
+// Los demas elementos ayudan a controlar el acceso y los errores.
 import { Router } from 'express';
 import { query } from '../db.js';
 import { requiereLogin } from '../middleware/auth.js';
@@ -7,18 +11,21 @@ import { requiereEspacio } from '../middleware/espacio.js';
 import { responderError } from '../errores.js';
 
 const router = Router();
-router.use(requiereLogin, requiereEspacio); // las cifras son SOLO del espacio donde estoy
 
-// GET /api/resumen -> (del espacio activo) { semilleros, proyectos, productos, alertas, tipos: [...], pendientes: [...] }
+// Para consultar el resumen, primero hay que iniciar sesion y estar en un espacio.
+// Asi cada persona ve solamente la informacion del espacio donde esta trabajando.
+router.use(requiereLogin, requiereEspacio);
+
+// GET /api/resumen - obtiene los datos que necesita el tablero de Inicio.
 router.get('/', async (req, res) => {
   try {
-    // Las tres consultas no dependen una de otra, asi que se piden al mismo tiempo.
-    // Promise.all lanza las tres consultas juntas y espera a que terminen todas
+    // Estas tres consultas son independientes, por eso se pueden ejecutar al mismo tiempo.
+    // Promise.all espera a que todas terminen para continuar.
     const [cifras, tipos, pendientes] = await Promise.all([
-      // ::int convierte el conteo a numero normal (si no, PostgreSQL lo devuelve como texto).
-      // La alerta usa la misma regla de la pantalla Productos: algun autor sin marcar el CvLAC
-      // y mas de 15 dias desde la fecha del producto.
-      // Consulta 1: las cuatro cifras del tablero (semilleros, proyectos, productos y alertas de CvLAC)
+      // Consulta 1: obtiene las cifras generales que aparecen en el tablero.
+      // ::int convierte los conteos de PostgreSQL en numeros enteros.
+      // Las alertas cuentan los productos que tienen algun autor pendiente de CvLAC
+      // y que fueron registrados hace mas de 15 dias.
       query(
         `SELECT
            (SELECT count(*) FROM semillero WHERE activo AND id = ANY($2::int[]))::int AS semilleros,
@@ -31,10 +38,11 @@ router.get('/', async (req, res) => {
                AND EXISTS (SELECT 1 FROM producto_autor pa
                             WHERE pa.producto_id = p.id AND pa.activo AND NOT pa.registrado_cvlac)
                AND (CURRENT_DATE - p.fecha_producto) > 15)::int AS alertas`,
-        // $1 es el grupo del espacio y $2 la lista de semilleros que abarca
+        // $1 corresponde al grupo y $2 a los semilleros del espacio actual.
         [req.espacio.grupo_id, req.espacio.semilleros]
       ),
-      // Los 6 tipos de producto con mas productos de este espacio, para la grafica.
+      // Consulta 2: obtiene los seis tipos de productos con mayor cantidad de registros.
+      // Esta informacion se utiliza para mostrar la grafica del tablero.
       query(
         `SELECT t.nombre, count(*)::int AS total
            FROM producto_investigacion p JOIN tipologia_producto t ON t.id = p.tipologia_id
@@ -42,7 +50,9 @@ router.get('/', async (req, res) => {
           GROUP BY t.nombre ORDER BY total DESC, t.nombre LIMIT 6`,
         [req.espacio.semilleros]
       ),
-      // Mis productos de este espacio que aun no he marcado como cargados en mi CvLAC (el id sale del token).
+      // Consulta 3: busca los productos de este espacio que el usuario
+      // todavia no ha marcado como registrados en su CvLAC.
+      // El id del usuario se obtiene de su sesion.
       query(
         `SELECT p.id, p.titulo, (CURRENT_DATE - p.fecha_producto)::int AS dias
            FROM producto_autor pa JOIN producto_investigacion p ON p.id = pa.producto_id
@@ -52,13 +62,14 @@ router.get('/', async (req, res) => {
         [req.usuario.id, req.espacio.semilleros]
       ),
     ]);
-    // Une las cifras, los tipos y los pendientes en una sola respuesta para la pagina
+    // Junta los resultados de las tres consultas en una sola respuesta
+    // para que la pagina de Inicio pueda mostrarlos.
     res.json({ ...cifras.rows[0], tipos: tipos.rows, pendientes: pendientes.rows });
   } catch (e) {
-    // Cualquier error de la base se traduce a un mensaje claro
+    // Si ocurre un error en la consulta, se envia una respuesta controlada.
     responderError(e, res);
   }
 });
 
-// Exporta el router para que server.js lo use
+// Exporta las rutas para que server.js pueda utilizarlas.
 export default router;
