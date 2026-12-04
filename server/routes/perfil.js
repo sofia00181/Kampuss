@@ -1,6 +1,7 @@
-// routes/perfil.js - "Mi perfil": mis datos de investigador (ORCID y CvLAC)
-// y todo lo que me une a la plataforma (mis semilleros, mis proyectos y mi grupo).
-// Router crea el grupo de rutas; query habla con la base; los demas son control de sesion, de errores y bitacora
+
+// perfil.js - permite consultar y actualizar mis datos como investigador.
+// Tambien muestra los semilleros, proyectos y grupos a los que estoy vinculado.
+
 import { Router } from 'express';
 import { query } from '../db.js';
 import { requiereLogin } from '../middleware/auth.js';
@@ -9,33 +10,37 @@ import { registrar } from '../bitacora.js';
 
 const router = Router();
 
-// Todas las rutas de este archivo exigen haber iniciado sesion.
-// Aqui NO hace falta pedir un rol: cada persona solo toca SU propio perfil
-// (siempre se usa req.usuario.id, que viene del token, nunca un id que mande el navegador).
+// Todas las rutas necesitan que el usuario haya iniciado sesion.
+// Cada persona solo puede consultar y modificar su propio perfil.
+// Para identificarla se utiliza el id que viene del token.
 router.use(requiereLogin);
 
-// El ultimo caracter de un ORCID es un digito de control (norma ISO 7064, MOD 11-2).
-// La base solo revisa que el formato sea 0000-0000-0000-0000; aqui revisamos ademas
-// que el digito de control sea el correcto, para detectar errores al escribirlo.
+// Comprueba que el ORCID tenga un numero de control correcto.
+// Esto ayuda a detectar errores cuando una persona escribe su identificador.
 function orcidValido(orcid) {
-  // Quita los guiones: quedan 16 caracteres
+  // Quita los guiones para trabajar solamente con los caracteres.
   const digitos = orcid.replaceAll('-', '');
   let total = 0;
-  // Recorre los primeros 15 digitos: suma cada uno al total y duplica el resultado
+
+  // Recorre los primeros 15 digitos para calcular el resultado.
   for (const c of digitos.slice(0, 15)) total = (total + Number(c)) * 2;
-  // Con el total se calcula cual deberia ser el digito de control
+
+  // Calcula cual debe ser el ultimo digito del ORCID.
   const resultado = (12 - (total % 11)) % 11;
-  // Si el resultado es 10, el digito de control se escribe con la letra X
+
+  // Cuando el resultado es 10, se representa con la letra X.
   const control = resultado === 10 ? 'X' : String(resultado);
-  // Es valido solo si el ultimo caracter escrito coincide con el calculado
+
+  // Compara el ultimo caracter escrito con el que se calculo.
   return digitos[15] === control;
 }
 
-// GET /api/perfil/yo -> mis datos de investigador
+// GET /api/perfil/yo -> consulta los datos de mi perfil.
 router.get('/yo', async (req, res) => {
   try {
-    // LEFT JOIN: si la persona aun no tiene control de CvLAC, igual se devuelve su perfil.
-    // to_char convierte la fecha a texto AAAA-MM-DD para que la pagina la muestre bien
+    // Busca mis datos personales y la informacion de mi perfil de investigador.
+    // LEFT JOIN permite mostrar el perfil aunque todavia no tenga un registro de CvLAC.
+    // La fecha se convierte a un formato que la pagina pueda mostrar facilmente.
     const { rows } = await query(
       `SELECT u.id, u.nombre, u.apellido, u.email, r.nombre AS rol, u.orcid, u.enlace_cvlac,
               to_char(p.fecha_ultima_actualizacion, 'YYYY-MM-DD') AS cvlac_actualizado
@@ -43,74 +48,88 @@ router.get('/yo', async (req, res) => {
          JOIN rol r ON r.id = u.rol_id
          LEFT JOIN perfil_cvlac p ON p.usuario_id = u.id
         WHERE u.id = $1`,
-      // $1 es mi id, tomado del token
+      // Utiliza el id del usuario que inicio sesion.
       [req.usuario.id]
     );
+
+    // Devuelve la informacion encontrada.
     res.json(rows[0]);
   } catch (e) {
-    // Cualquier error de la base se traduce a un mensaje claro
+    // Si ocurre un error, lo maneja esta funcion.
     responderError(e, res);
   }
 });
 
-// PUT /api/perfil  { orcid, enlace_cvlac }  (los dos son opcionales: vacio = borrar)
+// PUT /api/perfil -> actualiza mi ORCID y el enlace de CvLAC.
 router.put('/', async (req, res) => {
-  // Un texto vacio se guarda como NULL (la base distingue "no hay dato" de "dato vacio").
-  // El ORCID se pasa a mayusculas porque su ultimo caracter puede ser la letra X
+  // Recibe los datos y quita los espacios sobrantes.
+  // Si alguno queda vacio, se guarda como NULL.
+  // El ORCID se convierte a mayusculas porque puede terminar en X.
   const orcid = String(req.body?.orcid ?? '').trim().toUpperCase() || null;
   const enlace = String(req.body?.enlace_cvlac ?? '').trim() || null;
 
-  // Si escribio un ORCID: debe tener el formato 0000-0000-0000-000X y el digito de control correcto
+  // Si se escribio un ORCID, comprueba su formato y que el ultimo digito sea correcto.
   if (orcid && (!/^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/.test(orcid) || !orcidValido(orcid))) {
     return res.status(400).json({ error: 'El ORCID no es valido. Formato: 0000-0002-1825-0097 (revisa el ultimo digito).' });
   }
-  // Si escribio un enlace al CvLAC: debe empezar por http:// o https://
+
+  // Si se escribio un enlace de CvLAC, debe comenzar por http:// o https://.
   if (enlace && !/^https?:\/\//.test(enlace)) {
     return res.status(400).json({ error: 'El enlace al CvLAC debe empezar por http:// o https://' });
   }
+
   try {
-    // Guarda los dos datos en MI cuenta (el id sale del token)
+    // Actualiza los datos del usuario que inicio sesion.
     await query('UPDATE usuario SET orcid = $1, enlace_cvlac = $2 WHERE id = $3', [orcid, enlace, req.usuario.id]);
-    // Deja constancia en la bitacora
+
+    // Registra en la bitacora que se actualizaron los datos del perfil.
     await registrar({ query }, req.usuario, 'actualizar', 'usuario', req.usuario.id, 'perfil de investigador');
+
+    // Informa que la actualizacion se realizo correctamente.
     res.json({ ok: true });
   } catch (e) {
-    // Si el ORCID ya lo tiene otra persona, la regla UNIQUE de la base responde 23505 (-> 409).
+    // Si el ORCID ya esta registrado por otra persona, la base de datos evita repetirlo.
     responderError(e, res);
   }
 });
 
-// PUT /api/perfil/cvlac  { fecha_ultima_actualizacion }  -> control de mi CvLAC
+// PUT /api/perfil/cvlac -> actualiza la fecha de revision de mi CvLAC.
 router.put('/cvlac', async (req, res) => {
-  // La fecha llega como texto AAAA-MM-DD
+  // Recibe la fecha enviada desde el formulario.
   const fecha = req.body?.fecha_ultima_actualizacion;
-  // Si no tiene esa forma, 400 significa "datos incorrectos"
+
+  // Comprueba que la fecha tenga el formato AAAA-MM-DD.
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha ?? '')) {
     return res.status(400).json({ error: 'Falta la fecha (AAAA-MM-DD).' });
   }
+
   try {
-    // "Upsert": si no tengo control de CvLAC lo crea; si ya tengo, solo actualiza la fecha.
-    // EXCLUDED es el valor nuevo que se intento insertar
+    // Si todavia no existe un registro de CvLAC, lo crea.
+    // Si ya existe, actualiza la fecha que tenia guardada.
     await query(
       `INSERT INTO perfil_cvlac (usuario_id, fecha_ultima_actualizacion) VALUES ($1, $2)
        ON CONFLICT (usuario_id)
        DO UPDATE SET fecha_ultima_actualizacion = EXCLUDED.fecha_ultima_actualizacion, fecha_modificacion = now()`,
       [req.usuario.id, fecha]
     );
-    // Deja constancia en la bitacora con la fecha guardada
+
+    // Guarda en la bitacora la actualizacion y la fecha registrada.
     await registrar({ query }, req.usuario, 'actualizar', 'perfil_cvlac', req.usuario.id, fecha);
+
+    // Informa que la fecha se guardo correctamente.
     res.json({ ok: true });
   } catch (e) {
     responderError(e, res);
   }
 });
 
-// GET /api/perfil/mis-cosas -> mis semilleros, mis proyectos y mi(s) grupo(s)
+// GET /api/perfil/mis-cosas -> muestra mis semilleros, proyectos y grupos.
 router.get('/mis-cosas', async (req, res) => {
-  // Mi id, tomado del token
+  // Obtiene el id del usuario que inicio sesion.
   const yo = req.usuario.id;
+
   try {
-    // Semilleros donde participo activamente, con mi papel en cada uno (tabla membresia).
+    // Busca los semilleros en los que participo y el papel que tengo en cada uno.
     const semilleros = await query(
       `SELECT s.id, s.nombre, m.rol_espacio AS mi_rol, g.nombre AS grupo
          FROM membresia m
@@ -120,7 +139,8 @@ router.get('/mis-cosas', async (req, res) => {
         WHERE m.usuario_id = $1 AND m.activo ORDER BY s.nombre`,
       [yo]
     );
-    // Proyectos donde estoy (como responsable o coinvestigador).
+
+    // Consulta los proyectos en los que participo como responsable o coinvestigador.
     const proyectos = await query(
       `SELECT p.id, p.nombre, pi.rol AS mi_rol, p.fase
          FROM proyecto_integrante pi
@@ -128,8 +148,10 @@ router.get('/mis-cosas', async (req, res) => {
         WHERE pi.usuario_id = $1 AND pi.activo ORDER BY p.nombre`,
       [yo]
     );
-    // Mis grupos: aquellos de los que soy miembro, o a los que estoy vinculado en el GrupLAC (sin repetir).
-    // UNION junta las dos listas y quita los repetidos
+
+    // Busca los grupos a los que pertenezco por medio de una membresia
+    // o porque estoy registrado en el GrupLAC.
+    // UNION une las dos consultas y evita que aparezca el mismo grupo dos veces.
     const grupos = await query(
       `SELECT g.id, g.nombre, l.nombre AS linea
          FROM grupo_investigacion g
@@ -144,12 +166,13 @@ router.get('/mis-cosas', async (req, res) => {
         ORDER BY g.nombre`,
       [yo]
     );
-    // Devuelve las tres listas juntas en una sola respuesta
+
+    // Devuelve las tres listas juntas para mostrarlas en el perfil.
     res.json({ semilleros: semilleros.rows, proyectos: proyectos.rows, grupos: grupos.rows });
   } catch (e) {
     responderError(e, res);
   }
 });
 
-// Exporta el router para que server.js lo use
+// Exporta las rutas para que server.js pueda utilizarlas.
 export default router;
