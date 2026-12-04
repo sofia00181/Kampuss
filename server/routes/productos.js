@@ -1,6 +1,8 @@
-// routes/productos.js - productos de investigacion de los semilleros (articulos, software, etc.),
-// sus autores y la marca "ya lo cargue en mi CvLAC" (con fecha y evidencia).
-// pool permite abrir una conexion propia (para las transacciones); query hace consultas sencillas
+
+// productos.js - permite registrar y consultar los productos de investigacion de los semilleros.
+// Tambien permite agregar autores y marcar cuando un producto ya fue registrado en CvLAC.
+// pool permite abrir una conexion para las transacciones y query hacer consultas normales.
+
 import { Router } from 'express';
 import pool, { query } from '../db.js';
 import { requiereLogin } from '../middleware/auth.js';
@@ -9,64 +11,74 @@ import { responderError } from '../errores.js';
 import { registrar } from '../bitacora.js';
 
 const router = Router();
-router.use(requiereLogin); // todo lo de este archivo exige sesion
 
-const FECHA = /^\d{4}-\d{2}-\d{2}$/; // AAAA-MM-DD
+// Para utilizar estas rutas, el usuario debe haber iniciado sesion.
+router.use(requiereLogin);
 
-// Puede trabajar con los productos de un semillero: el administrador o quien sea miembro activo
-// del ESPACIO de ese semillero (tabla membresia).
+// Formato que debe tener una fecha: año-mes-dia.
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+
+// Comprueba si una persona puede trabajar con los productos de un semillero.
+// La administradora siempre tiene permiso; los demas deben ser integrantes activos.
 async function esDelSemillero(usuario, semilleroId) {
-  // El administrador siempre puede
+  // La administradora puede trabajar con cualquier semillero.
   if (usuario.rol === 'administrador') return true;
-  // Si no, debe ser miembro activo de ese semillero
+
+  // Si no es administradora, revisa si pertenece al semillero.
   return esMiembroDelSemillero(usuario.id, semilleroId);
 }
-// Dice si una persona tiene membresia activa en el espacio de un semillero
+
+// Comprueba si una persona tiene una membresia activa en el espacio del semillero.
 async function esMiembroDelSemillero(usuarioId, semilleroId) {
   const { rows } = await query(
     `SELECT 1 FROM membresia m JOIN espacio e ON e.id = m.espacio_id
       WHERE e.semillero_id = $1 AND m.usuario_id = $2 AND m.activo`,
     [semilleroId, usuarioId]
   );
-  // true si se encontro al menos una fila
+
+  // Si encuentra un registro, significa que la persona pertenece al semillero.
   return rows.length > 0;
 }
 
-// ¿El producto es de un semillero de mi espacio? Si no, es como si no existiera (404).
-// Devuelve el semillero y quien lo creo, o null si no es de mi espacio
+// Comprueba si el producto pertenece a alguno de los semilleros del espacio actual.
+// Devuelve sus datos si lo encuentra o null si no pertenece a ese espacio.
 async function productoEnEspacio(espacio, productoId) {
   const { rows } = await query(
     'SELECT semillero_id, creado_por FROM producto_investigacion WHERE id = $1 AND activo AND semillero_id = ANY($2::int[])',
     [productoId, espacio.semilleros]
   );
+
   return rows[0] ?? null;
 }
 
-// GET /api/productos/tipologias -> el catalogo de tipos de producto (MinCiencias)
-// Esta ruta va ANTES de requiereEspacio: el catalogo es el mismo para todos los espacios
+// GET /api/productos/tipologias -> muestra los tipos de productos de investigacion.
+// Esta consulta no necesita un espacio especifico porque el catalogo es igual para todos.
 router.get('/tipologias', async (req, res) => {
   try {
+    // Consulta los tipos de productos que estan activos y los organiza por su numeral.
     const { rows } = await query(
       'SELECT id, numeral, nombre FROM tipologia_producto WHERE activo ORDER BY numeral'
     );
+
+    // Devuelve la lista de tipos disponibles.
     res.json(rows);
   } catch (e) {
-    // Cualquier error de la base se traduce a un mensaje claro
+    // Si ocurre un error en la consulta, lo maneja esta funcion.
     responderError(e, res);
   }
 });
 
-// Desde aqui, todo se hace DENTRO de un espacio (cabecera X-Espacio-Id).
+// Desde este punto, las demas rutas necesitan que el usuario este dentro de un espacio.
 router.use(requiereEspacio);
 
-// GET /api/productos -> productos activos, con sus autores y la ALERTA de CvLAC.
-// La alerta NO se guarda en ninguna tabla: se calcula en cada consulta.
-// Regla: hay alerta si algun autor activo no ha cargado el producto a su CvLAC
-// y ya pasaron mas de 15 dias desde la fecha del producto.
+// GET /api/productos -> muestra los productos activos del espacio, junto con sus autores.
+// Tambien calcula una alerta cuando algun autor lleva mas de 15 dias sin marcar el producto en CvLAC.
 router.get('/', async (req, res) => {
   try {
-    // string_agg junta los autores en un solo texto, marcando quien ya cargo su CvLAC y quien esta pendiente.
-    // CURRENT_DATE - fecha da los dias transcurridos
+    // Consulta los productos, sus semilleros, tipos y proyectos relacionados.
+    // string_agg reúne los nombres de los autores en un solo texto.
+    // Tambien indica cuales ya marcaron el producto en CvLAC y cuales estan pendientes.
+    // CURRENT_DATE permite calcular cuantos dias han pasado desde la fecha del producto.
     const { rows } = await query(
       `SELECT p.id, p.titulo, p.semillero_id, s.nombre AS semillero, t.nombre AS tipo,
               pr.nombre AS proyecto, p.enlace_producto,
@@ -79,7 +91,7 @@ router.get('/', async (req, res) => {
               (EXISTS (SELECT 1 FROM producto_autor pa
                         WHERE pa.producto_id = p.id AND pa.activo AND NOT pa.registrado_cvlac)
                AND (CURRENT_DATE - p.fecha_producto) > 15) AS alerta,
-              -- Para la pantalla: ¿lo cree yo? ¿soy autor? ¿ya lo marque en mi CvLAC?
+              -- Estos datos permiten saber si yo cree el producto, soy autor o ya lo marque en CvLAC.
               (p.creado_por = $1) AS lo_cree,
               EXISTS (SELECT 1 FROM producto_autor pa
                        WHERE pa.producto_id = p.id AND pa.usuario_id = $1 AND pa.activo) AS soy_autor,
@@ -91,58 +103,71 @@ router.get('/', async (req, res) => {
          LEFT JOIN proyecto_investigacion pr ON pr.id = p.proyecto_id
         WHERE p.activo AND p.semillero_id = ANY($2::int[])
         ORDER BY p.fecha_producto DESC, p.titulo`,
-      // $1 es mi id (del token) y $2 la lista de semilleros del espacio
+      // $1 es el id del usuario y $2 contiene los semilleros del espacio actual.
       [req.usuario.id, req.espacio.semilleros]
     );
+
+    // Devuelve los productos encontrados.
     res.json(rows);
   } catch (e) {
     responderError(e, res);
   }
 });
 
-// POST /api/productos  { semillero_id, tipologia_id, titulo, resumen, fecha_producto, enlace_producto, doi, issn, proyecto_id (opcional) }
-// Quien lo crea queda como primer autor.
+// POST /api/productos -> registra un nuevo producto de investigacion.
+// La persona que lo registra queda automaticamente como su primer autor.
 router.post('/', async (req, res) => {
-  // b son los datos del formulario
+  // Recibe los datos enviados desde el formulario.
   const b = req.body ?? {};
-  // En un semillero no hace falta elegirlo: es el del espacio.
+
+  // Si el espacio es un semillero, utiliza ese semillero automaticamente.
   const semilleroId = Number(b.semillero_id ?? req.espacio.semillero_id);
   const tipologiaId = Number(b.tipologia_id);
-  // El proyecto es opcional: si no se elige, el producto queda sin proyecto
+
+  // El proyecto es opcional; si no se selecciona, queda sin uno relacionado.
   const proyectoId = b.proyecto_id ? Number(b.proyecto_id) : null;
+
+  // Recibe el titulo y quita los espacios sobrantes.
   const titulo = String(b.titulo ?? '').trim();
-  // Los campos opcionales vacios se guardan como NULL.
-  // El ISSN se pasa a mayusculas porque su ultimo caracter puede ser la letra X
+
+  // Los campos opcionales que queden vacios se guardan como NULL.
+  // El ISSN se convierte a mayusculas porque puede terminar en X.
   const resumen = String(b.resumen ?? '').trim() || null;
   const enlace = String(b.enlace_producto ?? '').trim() || null;
   const doi = String(b.doi ?? '').trim() || null;
   const issn = String(b.issn ?? '').trim().toUpperCase() || null;
 
-  // Datos obligatorios: semillero, tipo, titulo y fecha (400 = datos incompletos)
+  // Comprueba que esten los datos obligatorios: semillero, tipo, titulo y fecha.
   if (!Number.isInteger(semilleroId) || !Number.isInteger(tipologiaId) || !titulo || !FECHA.test(b.fecha_producto ?? '')) {
     return res.status(400).json({ error: 'Faltan datos: semillero, tipo, titulo y fecha del producto.' });
   }
-  // Los opcionales, si se escribieron, deben tener la forma correcta: enlace con http(s), DOI tipo 10.xxxx/..., ISSN tipo 1234-5678
+
+  // Si se escribio un enlace, debe comenzar por http:// o https://.
+  // El DOI y el ISSN tambien deben tener el formato correspondiente.
   if (enlace && !/^https?:\/\//.test(enlace)) return res.status(400).json({ error: 'El enlace debe empezar por http:// o https://' });
   if (doi && !/^10\.\d{4,9}\/\S+$/.test(doi)) return res.status(400).json({ error: 'El DOI no es valido (ejemplo: 10.1000/abc123).' });
   if (issn && !/^\d{4}-\d{3}[\dX]$/.test(issn)) return res.status(400).json({ error: 'El ISSN no es valido (ejemplo: 1234-5678).' });
 
   try {
-    // El semillero debe ser de mi espacio
+    // Comprueba que el semillero seleccionado pertenezca al espacio actual.
     if (!req.espacio.semilleros.includes(semilleroId)) {
       return res.status(400).json({ error: 'Ese semillero no es de este espacio.' });
     }
-    // 403 significa "no tienes permiso": solo integrantes del semillero (o el administrador)
+
+    // Solo pueden registrar productos los integrantes del semillero o la administradora.
     if (!(await esDelSemillero(req.usuario, semilleroId))) {
       return res.status(403).json({ error: 'Solo los integrantes del semillero pueden registrar sus productos.' });
     }
-    // Si eligio un proyecto, debe estar activo y asignado a ese mismo semillero
+
+    // Si se selecciono un proyecto, comprueba que este activo y relacionado con ese semillero.
     if (proyectoId !== null) {
       const { rows: asignado } = await query(
         `SELECT 1 FROM proyecto_investigacion p JOIN proyecto_semillero ps ON ps.proyecto_id = p.id
           WHERE p.id = $1 AND p.activo AND ps.activo AND ps.semillero_id = $2`,
         [proyectoId, semilleroId]
       );
+
+      // Si no encuentra la relacion, no permite registrar el producto con ese proyecto.
       if (asignado.length === 0) {
         return res.status(400).json({ error: 'Ese proyecto no esta asignado a ese semillero.' });
       }
@@ -151,121 +176,143 @@ router.post('/', async (req, res) => {
     return responderError(e, res);
   }
 
-  // Se pide una conexion propia para que BEGIN, COMMIT y ROLLBACK ocurran en la misma conexion
+  // Abre una conexion propia para guardar el producto, su autor y el registro en bitacora.
   const cliente = await pool.connect();
   try {
-    // El producto y su primer autor se guardan juntos: o los dos o ninguno.
+    // Inicia la transaccion para guardar todos los datos juntos.
     await cliente.query('BEGIN');
-    // Guarda el producto y devuelve su id y su titulo
+
+    // Guarda el producto y devuelve su id y su titulo.
     const { rows } = await cliente.query(
       `INSERT INTO producto_investigacion
          (semillero_id, tipologia_id, titulo, resumen, fecha_producto, enlace_producto, doi, issn, creado_por, proyecto_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id, titulo`,
       [semilleroId, tipologiaId, titulo, resumen, b.fecha_producto, enlace, doi, issn, req.usuario.id, proyectoId]
     );
-    // Anota a quien lo crea como primer autor
+
+    // Registra automaticamente a quien creo el producto como su primer autor.
     await cliente.query('INSERT INTO producto_autor (producto_id, usuario_id) VALUES ($1, $2)', [rows[0].id, req.usuario.id]);
-    // Deja constancia en la bitacora dentro de la misma transaccion
+
+    // Guarda en la bitacora que se registro un nuevo producto.
     await registrar(cliente, req.usuario, 'crear', 'producto_investigacion', rows[0].id, rows[0].titulo);
-    // COMMIT confirma todo; 201 significa "creado"
+
+    // Confirma todos los cambios y devuelve el producto creado.
     await cliente.query('COMMIT');
     res.status(201).json(rows[0]);
   } catch (e) {
-    // Si algo fallo, ROLLBACK deshace todo lo que se alcanzo a guardar
+    // Si algo falla, deshace los cambios realizados.
     await cliente.query('ROLLBACK');
     responderError(e, res);
   } finally {
-    // Pase lo que pase, la conexion se devuelve al grupo de conexiones
+    // Devuelve la conexion para que pueda utilizarse nuevamente.
     cliente.release();
   }
 });
 
-// POST /api/productos/:id/autores  { usuario_id }  -> agrega un autor.
-// Lo puede hacer el administrador o quien creo el producto.
+// POST /api/productos/:id/autores -> permite agregar otro autor al producto.
+// Puede hacerlo la administradora o la persona que registro el producto.
 router.post('/:id/autores', async (req, res) => {
-  // Toma el producto de la direccion (/:id) y la persona del formulario, los dos como numeros
+  // Obtiene el id del producto desde la direccion y el id del autor desde el formulario.
   const productoId = Number(req.params.id);
   const usuarioId = Number(req.body?.usuario_id);
+
+  // Comprueba que los dos identificadores sean numeros enteros.
   if (!Number.isInteger(productoId) || !Number.isInteger(usuarioId)) {
     return res.status(400).json({ error: 'Falta el usuario_id.' });
   }
+
   try {
-    // 404 significa "no existe": el producto debe ser de mi espacio
+    // Comprueba que el producto pertenezca al espacio actual.
     const prod = await productoEnEspacio(req.espacio, productoId);
     if (!prod) return res.status(404).json({ error: 'Ese producto no existe en este espacio.' });
-    // Solo el administrador o quien creo el producto
+
+    // Solo la administradora o quien creo el producto puede agregar autores.
     if (req.usuario.rol !== 'administrador' && prod.creado_por !== req.usuario.id) {
       return res.status(403).json({ error: 'Solo quien creo el producto (o el administrador) puede agregar autores.' });
     }
-    // El autor debe ser de ese semillero.
+
+    // La persona que se va a agregar debe pertenecer al semillero del producto.
     if (!(await esMiembroDelSemillero(usuarioId, prod.semillero_id))) {
       return res.status(400).json({ error: 'Esa persona no es integrante del semillero de este producto.' });
     }
-    // Guarda el autor
+
+    // Guarda la relacion entre el producto y el nuevo autor.
     const { rows } = await query(
       'INSERT INTO producto_autor (producto_id, usuario_id) VALUES ($1, $2) RETURNING id, producto_id, usuario_id',
       [productoId, usuarioId]
     );
-    // Deja constancia en la bitacora
+
+    // Registra en la bitacora que se agrego un autor.
     await registrar({ query }, req.usuario, 'agregar', 'producto_autor', rows[0].id, `producto ${productoId}`);
+
+    // Devuelve la informacion del autor agregado.
     res.status(201).json(rows[0]);
   } catch (e) {
     responderError(e, res);
   }
 });
 
-// PUT /api/productos/:id/cvlac  { fecha_cvlac, nombre_evidencia, enlace_evidencia }
-// Cada autor marca SU propio registro: "ya cargue este producto en mi CvLAC".
-// La base exige la fecha (ck_autor_cvlac); aqui exigimos ademas la evidencia (nota 14 del profe).
+// PUT /api/productos/:id/cvlac -> permite marcar que ya registre el producto en mi CvLAC.
+// Cada autor solamente puede actualizar su propio registro.
 router.put('/:id/cvlac', async (req, res) => {
-  // Toma el producto de la direccion y los datos del formulario
+  // Obtiene el id del producto y los datos enviados desde el formulario.
   const productoId = Number(req.params.id);
   const { fecha_cvlac } = req.body ?? {};
   const nombre = String(req.body?.nombre_evidencia ?? '').trim();
   const enlace = String(req.body?.enlace_evidencia ?? '').trim();
-  // Exige producto, fecha AAAA-MM-DD, nombre de al menos 3 letras y un enlace http(s)
+
+  // Comprueba que el producto, la fecha, el nombre de la evidencia y el enlace sean validos.
   if (!Number.isInteger(productoId) || !FECHA.test(fecha_cvlac ?? '') || nombre.length < 3 || !/^https?:\/\//.test(enlace)) {
     return res.status(400).json({ error: 'Faltan datos: fecha, nombre de la evidencia y su enlace (http:// o https://).' });
   }
-  // El producto debe ser de mi espacio
+
+  // Comprueba que el producto pertenezca al espacio actual.
   if (!(await productoEnEspacio(req.espacio, productoId))) {
     return res.status(404).json({ error: 'Ese producto no existe en este espacio.' });
   }
-  // Transaccion: se marca el CvLAC, se guarda la evidencia y se registra en bitacora, o nada
+
+  // Se inicia una transaccion para actualizar CvLAC, guardar la evidencia y registrar la accion.
   const cliente = await pool.connect();
   try {
     await cliente.query('BEGIN');
-    // El WHERE usa el id del TOKEN: nadie puede marcar el CvLAC de otra persona.
-    // RETURNING id devuelve la fila cambiada (si no cambio ninguna, rows queda vacio)
+
+    // Actualiza solamente el registro del autor que inicio sesion.
+    // No permite marcar el producto en nombre de otra persona.
+    // RETURNING devuelve el id si se encontro y actualizo el registro.
     const { rows } = await cliente.query(
       `UPDATE producto_autor SET registrado_cvlac = true, fecha_cvlac = $1
         WHERE producto_id = $2 AND usuario_id = $3 AND activo AND NOT registrado_cvlac
         RETURNING id`,
       [fecha_cvlac, productoId, req.usuario.id]
     );
-    // Si no cambio nada: no soy autor, o ya lo habia marcado (409 = conflicto)
+
+    // Si no se actualizo ningun registro, la persona no es autora o ya habia realizado esta accion.
     if (rows.length === 0) {
       await cliente.query('ROLLBACK');
       return res.status(409).json({ error: 'No eres autor de este producto, o ya lo habias marcado.' });
     }
-    // Guarda la evidencia (nombre y enlace) de que el producto esta en el CvLAC
+
+    // Guarda el nombre y el enlace que sirven como evidencia del registro en CvLAC.
     await cliente.query(
       'INSERT INTO evidencia (producto_id, nombre, enlace_externo, usuario_id) VALUES ($1, $2, $3, $4)',
       [productoId, nombre, enlace, req.usuario.id]
     );
-    // Deja constancia en la bitacora dentro de la misma transaccion
+
+    // Registra en la bitacora que el autor marco el producto como registrado en CvLAC.
     await registrar(cliente, req.usuario, 'marcar_cvlac', 'producto_autor', rows[0].id, `producto ${productoId}`);
+
+    // Confirma los cambios y responde que todo salio bien.
     await cliente.query('COMMIT');
     res.json({ ok: true });
   } catch (e) {
-    // Si algo fallo, se deshace todo
+    // Si algo falla, deshace todos los cambios de la transaccion.
     await cliente.query('ROLLBACK');
     responderError(e, res);
   } finally {
-    // La conexion siempre se devuelve
+    // Devuelve la conexion al grupo de conexiones.
     cliente.release();
   }
 });
 
-// Exporta el router para que server.js lo use
+// Exporta las rutas para que server.js pueda utilizarlas.
 export default router;
