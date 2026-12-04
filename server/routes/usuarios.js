@@ -1,6 +1,8 @@
-// usuarios.js - crear cuentas y ver la lista de cuentas. Solo para roles con el permiso 'crear_cuentas'.
+
+// usuarios.js - permite consultar las cuentas y registrar nuevos usuarios.
+// Para realizar estas acciones se necesita el permiso de crear cuentas.
+
 import { Router } from 'express';
-// bcrypt convierte la clave en un texto cifrado (hash): la clave real nunca se guarda
 import bcrypt from 'bcryptjs';
 import { query } from '../db.js';
 import { requiereLogin, requierePermiso } from '../middleware/auth.js';
@@ -8,62 +10,93 @@ import { responderError } from '../errores.js';
 import { registrar } from '../bitacora.js';
 
 const router = Router();
-// Todas las rutas de este archivo exigen haber iniciado sesion
+
+// Todas las rutas necesitan que el usuario haya iniciado sesion.
 router.use(requiereLogin);
 
-// GET /api/usuarios -> lista de cuentas activas (sin la clave)
+// GET /api/usuarios -> consulta las cuentas de usuario que estan activas.
 router.get('/', requierePermiso('crear_cuentas'), async (req, res) => {
   try {
-    // Lee las cuentas activas con su rol, de mayor a menor nivel; nunca se devuelve la clave
+    // Busca las cuentas activas y consulta tambien el rol de cada persona.
+    // Las organiza por nivel del rol y despues por apellido y nombre.
+    // Por seguridad, no incluye las contrasenas en el resultado.
     const { rows } = await query(
       `SELECT u.id, u.nombre, u.apellido, u.email, r.nombre AS rol
          FROM usuario u JOIN rol r ON r.id = u.rol_id
         WHERE u.activo ORDER BY r.nivel DESC, u.apellido, u.nombre`
     );
+
+    // Devuelve la lista de usuarios en formato JSON.
     res.json(rows);
   } catch (e) {
+    // Si ocurre un error durante la consulta, lo maneja esta funcion.
     responderError(e, res);
   }
 });
 
-// POST /api/usuarios  { nombre, apellido, email, clave, rol }
-// Solo se puede crear una cuenta de un rol INFERIOR al propio.
+// POST /api/usuarios -> registra una cuenta nueva.
+// Solo permite crear cuentas con un rol de nivel inferior al del usuario actual.
 router.post('/', requierePermiso('crear_cuentas'), async (req, res) => {
-  // Saca del cuerpo de la peticion los datos de la cuenta nueva
+  // Recibe los datos enviados desde el formulario de creacion de cuentas.
   const { nombre, apellido, email, clave, rol } = req.body ?? {};
-  // Si falta alguno de los datos, 400 significa "datos incompletos"
+
+  // Comprueba que se hayan enviado todos los datos necesarios.
   if (!nombre || !apellido || !email || !clave || !rol) {
     return res.status(400).json({ error: 'Faltan datos: nombre, apellido, email, clave y rol.' });
   }
-  // La clave debe tener minimo 8 caracteres
+
+  // La clave debe tener como minimo 8 caracteres.
   if (String(clave).length < 8) {
     return res.status(400).json({ error: 'La clave debe tener minimo 8 caracteres.' });
   }
+
   try {
-    // Busca el rol pedido y su nivel (un numero: a mayor numero, mas poder)
-    const { rows: roles } = await query('SELECT id, nivel FROM rol WHERE nombre = $1', [rol]);
-    if (roles.length === 0) return res.status(400).json({ error: 'Ese rol no existe.' });
-    // No se puede crear una cuenta de un rol igual o superior al propio: 403 significa "no tienes permiso"
+    // Busca el rol seleccionado y consulta su nivel dentro del sistema.
+    const { rows: roles } = await query(
+      'SELECT id, nivel FROM rol WHERE nombre = $1',
+      [rol]
+    );
+
+    // Si el rol no esta registrado, no permite continuar.
+    if (roles.length === 0) {
+      return res.status(400).json({ error: 'Ese rol no existe.' });
+    }
+
+    // Comprueba que el nuevo usuario tenga un nivel inferior al de quien crea la cuenta.
     if (roles[0].nivel >= req.usuario.nivel) {
       return res.status(403).json({ error: 'Solo puedes crear cuentas de un rol inferior al tuyo.' });
     }
-    // Cifra la clave antes de guardarla (el 10 es que tan fuerte es el cifrado)
+
+    // Protege la clave convirtiendola en un hash antes de guardarla.
     const hash = await bcrypt.hash(String(clave), 10);
-    // Guarda la cuenta nueva: limpia los espacios y pasa el correo a minusculas
+
+    // Guarda la nueva cuenta en la base de datos.
+    // Tambien quita espacios sobrantes y convierte el correo a minusculas.
     const { rows } = await query(
       `INSERT INTO usuario (nombre, apellido, email, password_hash, rol_id, registrado_por)
        VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING id, nombre, apellido, email`,
-      [String(nombre).trim(), String(apellido).trim(), String(email).trim().toLowerCase(), hash, roles[0].id, req.usuario.id]
+      [
+        String(nombre).trim(),
+        String(apellido).trim(),
+        String(email).trim().toLowerCase(),
+        hash,
+        roles[0].id,
+        req.usuario.id
+      ]
     );
-    // Deja constancia en la bitacora de quien creo la cuenta
+
+    // Registra en la bitacora quien creo la cuenta y el rol asignado.
     await registrar({ query }, req.usuario, 'crear', 'usuario', rows[0].id, `rol ${rol}`);
-    // 201 significa "creado"
+
+    // Devuelve los datos de la cuenta creada.
+    // El codigo 201 indica que el registro se creo correctamente.
     res.status(201).json({ ...rows[0], rol });
   } catch (e) {
+    // Si ocurre algun error, lo convierte en una respuesta para el usuario.
     responderError(e, res);
   }
 });
 
-// Exporta el router para que server.js lo use
+// Exporta las rutas para que server.js pueda utilizarlas.
 export default router;
