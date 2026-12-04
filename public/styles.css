@@ -1,5 +1,7 @@
-/* styles.css - Kampuss: verde olivo, dorado y crema */
-/* Colores y letras: se cambian aqui una sola vez y se aplican en todo el sitio. Se usan asi: var(--oliva) */
+
+ /* styles.css - define los colores, las letras y el diseño visual de Kampuss. */
+
+/* Colores y tipos de letra que se utilizan en toda la pagina. Se pueden cambiar aqui sin tener que modificarlos en cada seccion. */
 :root {
   --oliva: #55711f;
   --oliva-oscuro: #3b4f14;
@@ -17,11 +19,14 @@
   --cursiva: 'Pinyon Script', 'Brush Script MT', cursive;
   --letra: 'Ubuntu', 'Segoe UI', system-ui, sans-serif;
 }
-/* Reglas generales: el ancho de cada caja incluye su relleno y su borde (si no, las medidas se descuadran) */
+
+/* Hace que las medidas incluyan el contenido, el espacio interno y los bordes de cada elemento. */
 * { box-sizing: border-box; }
-/* Evita que el celular agrande el texto por su cuenta */
+
+/* Evita que los celulares cambien automaticamente el tamaño del texto. */
 html { -webkit-text-size-adjust: 100%; }
-/* El cuerpo de la pagina: letra, color, fondo crema y dos manchas suaves de color que no se mueven al bajar la pagina */
+
+/* Define el diseño general de la pagina: letra, color del texto y fondo en tonos crema. Tambien agrega dos manchas suaves de color como decoracion. */
 body {
   margin: 0;
   font-family: var(--letra);
@@ -33,160 +38,220 @@ body {
   line-height: 1.5;
   min-height: 100vh;
 }
-/* Lo que tenga el atributo hidden desaparece, aunque otra regla diga lo contrario (asi funcionan los bloques que se muestran y se esconden) */
+
+/* Oculta los elementos que tengan el atributo hidden, incluso si otra regla intenta mostrarlos. */
 [hidden] { display: none !important; }
-/* Titulos sin espacio propio alrededor y con letra mediana */
+
+/* Quita los margenes externos de los titulos y les da un grosor de letra normal. */
 h1, h2, h3 { margin: 0; font-weight: 500; }
-/* Los enlaces van en verde oliva */
+
+/* Los enlaces utilizan el color verde oliva. */
 a { color: var(--oliva); }
-/* Cuando alguien usa el teclado (tecla Tab), el elemento donde esta se rodea de un borde dorado para que se vea */
+
+/* Resalta con un borde dorado el elemento que se selecciona usando la tecla Tab. */
 :focus-visible { outline: 3px solid var(--oro); outline-offset: 2px; border-radius: 8px; }
 
-/* ---------- Olas (adorno que repite el Figma) ---------- */
-/* Las olas de arriba son una imagen (olas.svg) puesta de fondo; la parte pointer-events: none hace que no estorben cuando se hace clic */
+/* ---------- Olas decorativas ---------- */
+/* Coloca la imagen de las olas en la parte superior de la pantalla. No bloquea los clics porque es solo decoracion. */
 .olas { position: absolute; left: 0; right: 0; top: 0; height: clamp(170px, 18vw, 230px); background: url(olas.svg) center / 100% 100% no-repeat; pointer-events: none; }
-/* La misma ola, pero abajo y al reves */
+
+/* Coloca las mismas olas en la parte inferior, pero volteadas verticalmente. */
 .olas.abajo { top: auto; bottom: 0; transform: scaleY(-1); height: clamp(110px, 13vw, 160px); }
 
-/* Texto con la letra cursiva de adorno (Pinyon Script) */
+/* Aplica la letra cursiva que se utiliza en algunos titulos y textos decorativos. */
 .cursiva { font-family: var(--cursiva); font-weight: 400; line-height: 1.05; color: var(--oliva); }
 
 /* ---------- Formularios ---------- */
-/* Las etiquetas de los campos tienen forma de pildora de color beige */
+/* Da forma de pastilla a las etiquetas de los campos y a los elementos que utilizan esta clase. */
 label, .pildora {
   display: inline-block; width: fit-content; max-width: 100%;
   background: var(--beige); color: var(--tinta); border-radius: 999px;
   padding: 3px 16px; font-size: 0.92rem; margin: 14px 0 6px;
 }
-/* Los campos para escribir ocupan todo el ancho, con borde dorado y esquinas redondas */
+
+/* Define la apariencia de los campos de texto, las listas desplegables y las areas para escribir. */
 input, select, textarea {
   width: 100%; font: inherit; color: var(--oliva); background: #fff;
   border: 1.5px solid var(--borde); border-radius: 12px; padding: 10px 14px;
 }
-/* Color del texto de ejemplo que sale dentro de un campo vacio */
+
+/* Cambia el color del texto de ejemplo que aparece dentro de los campos vacios. */
 input::placeholder, textarea::placeholder { color: #a3a98a; }
-/* Los cuadros de texto grandes solo se pueden estirar hacia abajo */
+
+/* Permite cambiar la altura de las areas de texto sin modificar su ancho. */
 textarea { resize: vertical; }
-/* Fila de campos: se ponen en columnas y, si no caben, pasan a la linea de abajo */
+
+/* Organiza los campos del formulario en columnas y los acomoda en otra fila cuando no hay suficiente espacio. */
 .fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0 18px; }
-/* Mensaje de error (rojo) debajo de un formulario; guarda su espacio para que nada salte */
+
+/* Da formato a los mensajes que aparecen debajo de los formularios cuando ocurre un error. */
 .aviso { min-height: 1.4em; margin: 10px 0 0; color: var(--error); font-size: 0.95rem; }
-/* Cuando el mensaje es bueno (exito), va en verde */
+
+/* Cuando el mensaje indica que la operacion fue exitosa, utiliza el color verde oliva. */
 .aviso.bien { color: var(--oliva); }
-/* Texto pequeno de ayuda debajo de un campo */
+
+/* Estilo del texto de ayuda que aparece debajo de algunos campos. */
 .ayuda { color: var(--tinta-suave); font-size: 0.93rem; margin: 6px 0 0; }
 
-/* Botones: forma de pildora; .boton es el principal (verde oliva) y .boton-claro el segundo */
+/* ---------- Botones ---------- */
+/* Define la forma, el tamaño de letra y los efectos generales de los botones principales y secundarios. */
 .boton, .boton-claro {
   font: inherit; font-weight: 500; cursor: pointer; border-radius: 999px;
   padding: 10px 30px; border: 1.5px solid var(--oliva); transition: transform .12s, box-shadow .12s;
 }
-/* Boton principal: fondo oliva con una sombra dorada que lo hace ver levantado */
+
+/* Boton principal: utiliza fondo verde oliva y una sombra dorada. */
 .boton { background: var(--oliva); color: var(--crema); box-shadow: 0 4px 0 var(--oro); margin: 18px 0 6px; }
-/* Al pasar el mouse, baja un poquito */
+
+/* Al pasar el cursor sobre el boton principal, se mueve ligeramente hacia abajo. */
 .boton:hover { transform: translateY(1px); box-shadow: 0 3px 0 var(--oro); }
-/* Al hacer clic, baja mas, como si se apretara */
+
+/* Cuando se hace clic, el boton baja un poco mas para dar la sensacion de presionarlo. */
 .boton:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--oro); }
-/* Mientras se envia el formulario, el boton se ve apagado */
+
+/* Cambia la apariencia del boton cuando esta deshabilitado, por ejemplo, mientras se envia un formulario. */
 .boton:disabled { opacity: .6; cursor: wait; }
-/* Boton secundario: fondo claro */
+
+/* Boton secundario: tiene un fondo claro y una sombra dorada mas suave. */
 .boton-claro { background: var(--papel); color: var(--oliva); box-shadow: 0 3px 0 var(--oro-suave); }
-/* Boton secundario al pasar el mouse */
+
+/* Cambia ligeramente el fondo del boton secundario cuando se pasa el cursor. */
 .boton-claro:hover { background: var(--beige); }
-/* Version pequena de los botones (para tablas y listas) */
+
+/* Reduce el tamaño de los botones que se utilizan en tablas y listas. */
 .boton.peq, .boton-claro.peq { padding: 5px 16px; font-size: .9rem; margin: 0; }
-/* Boton que ocupa todo el ancho */
+
+/* Hace que el boton ocupe todo el ancho disponible. */
 .boton-ancho { width: 100%; }
 
 /* ---------- Pantallas de entrada ---------- */
-/* La pantalla de entrada (entrar y elegir espacio): ocupa toda la altura, con espacio para las olas de arriba y de abajo */
+/* Organiza la pantalla de inicio de sesion y seleccion de espacios, dejando espacio para las olas decorativas. */
 .pantalla { position: relative; min-height: 100vh; padding: clamp(170px, 17vw, 210px) 20px clamp(120px, 14vw, 170px); display: flex; flex-direction: column; align-items: center; }
-/* Todo lo que hay en la pantalla (menos las olas) queda encima de las olas */
+
+/* Mantiene el contenido de la pantalla por encima de las olas decorativas. */
 .pantalla > *:not(.olas) { position: relative; }
-/* El nombre grande Kampuss en cursiva */
+
+/* Da formato al nombre Kampuss con letra cursiva, tamaño grande y una sombra dorada. */
 .marca { font-family: var(--cursiva); font-size: clamp(3.6rem, 11vw, 6rem); color: var(--oliva); margin: 0; text-align: center; text-shadow: 0 3px 0 var(--oro-suave); }
-/* La frase corta debajo del nombre */
+
+/* Estilo de la frase que aparece debajo del nombre de Kampuss. */
 .lema { text-align: center; max-width: 30rem; margin: 4px 0 22px; color: var(--tinta-suave); }
-/* La hoja blanca donde van los formularios de entrada */
+
+/* Crea la tarjeta blanca donde aparecen los formularios para ingresar o registrarse. */
 .hoja { width: min(100%, 460px); background: var(--papel); border: 1.5px solid var(--borde); border-radius: 26px; padding: 8px 26px 26px; box-shadow: var(--sombra), 0 5px 0 var(--oro-suave); }
-/* El interruptor de dos botones (Entrar / Registrarme) */
+
+/* Organiza los botones para cambiar entre las opciones de entrar y registrarse. */
 .conmutador { display: grid; grid-template-columns: 1fr 1fr; background: var(--beige); border-radius: 999px; padding: 4px; margin: 18px 0 4px; }
-/* Cada boton del interruptor */
+
+/* Define la apariencia de cada opcion del conmutador. */
 .conmutador button { font: inherit; font-weight: 500; border: 0; background: transparent; color: var(--tinta-suave); padding: 8px; border-radius: 999px; cursor: pointer; }
-/* El boton elegido se pinta de verde oliva */
+
+/* Resalta en verde oliva la opcion que se encuentra seleccionada. */
 .conmutador button.activa { background: var(--oliva); color: var(--crema); }
 
-/* ---------- Elige tu espacio ---------- */
-/* Titulo grande en cursiva (Elige tu espacio) */
+/* ---------- Seleccion de espacios ---------- */
+/* Da formato al titulo principal de la pantalla donde se elige un espacio. */
 .titulo-grande { font-family: var(--cursiva); font-size: clamp(2.8rem, 8vw, 4.4rem); color: var(--oliva); margin: 0; text-align: center; }
-/* Tarjetas de espacios en filas: caben tantas columnas como se pueda (cada una de 260 px como minimo) */
+
+/* Organiza las tarjetas de grupos y semilleros en varias columnas, segun el espacio disponible. */
 .rejilla-espacios { width: min(100%, 980px); display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; margin: 22px 0; }
-/* Cada tarjeta de espacio (grupo o semillero) */
+
+/* Define el diseño de cada tarjeta que representa un grupo o un semillero. */
 .espacio { text-align: left; font: inherit; color: inherit; cursor: pointer; background: var(--papel); border: 1.5px solid var(--borde); border-radius: 22px; padding: 18px 20px; box-shadow: 0 4px 0 var(--oro-suave); transition: transform .14s, box-shadow .14s, border-color .14s; display: flex; flex-direction: column; gap: 6px; }
-/* Al pasar el mouse sube un poco y el borde se pone verde oliva */
+
+/* Al pasar el cursor sobre una tarjeta, esta se eleva un poco y su borde cambia a verde oliva. */
 .espacio:hover { transform: translateY(-2px); border-color: var(--oliva); box-shadow: 0 7px 0 var(--oro); }
-/* Nombre del espacio */
+
+/* Da formato al nombre del grupo o semillero dentro de la tarjeta. */
 .espacio h3 { font-size: 1.15rem; color: var(--oliva-oscuro); font-weight: 700; }
-/* Fila de etiquetas pequenas dentro de la tarjeta */
+
+/* Organiza las etiquetas pequeñas que aparecen dentro de cada tarjeta. */
 .etiquetas { display: flex; flex-wrap: wrap; gap: 6px; }
-/* Una etiqueta pequena (por ejemplo, Grupo o Semillero) */
+
+/* Estilo general de las etiquetas, como las que identifican el tipo de espacio. */
 .etiqueta { background: var(--beige); border-radius: 999px; padding: 1px 12px; font-size: .82rem; }
-/* La etiqueta de grupo va en verde oliva */
+
+/* La etiqueta que identifica a los grupos utiliza fondo verde oliva. */
 .etiqueta.grupo { background: var(--oliva); color: var(--crema); }
-/* La etiqueta de semillero va en dorado */
+
+/* La etiqueta que identifica a los semilleros utiliza fondo dorado. */
 .etiqueta.semillero { background: var(--oro); color: var(--oliva-oscuro); }
-/* Texto pequeno de la tarjeta (lider, miembros) */
+
+/* Cambia el color del texto pequeño donde se muestra informacion adicional del espacio. */
 .espacio small { color: var(--tinta-suave); }
-/* Las hojas de abajo: unirse con codigo, crear un espacio y crear una linea */
+
+/* Organiza las tarjetas de acciones, como unirse con codigo o crear un espacio. */
 .acciones-espacio { width: min(100%, 980px); display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; align-items: start; }
-/* Dentro de esa zona, cada hoja ocupa todo su espacio */
+
+/* Hace que cada tarjeta ocupe todo el ancho de su columna. */
 .acciones-espacio .hoja { width: 100%; }
-/* Titulos de esas hojas */
+
+/* Da formato a los titulos que aparecen dentro de las tarjetas de acciones. */
 .acciones-espacio h3, .hoja h3 { font-size: 1.25rem; color: var(--oliva-oscuro); margin-top: 18px; }
 
-/* ---------- Panel ---------- */
-/* La parte de arriba del panel (sobre las olas) */
+/* ---------- Panel principal ---------- */
+/* Define el espacio de la cabecera del panel, donde aparecen las olas decorativas. */
 .cabecera { position: relative; min-height: clamp(170px, 18vw, 230px); padding: 14px clamp(14px, 4vw, 40px) 0; }
-/* Contenido de la parte de arriba en tres columnas: espacio a la izquierda, titulo al centro y persona a la derecha */
+
+/* Organiza la cabecera en tres partes: espacio actual, titulo de la seccion y datos de la persona. */
 .cab-contenido { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding-top: clamp(86px, 8vw, 96px); }
-/* El nombre pequeno Kampuss en la esquina */
+
+/* Ubica el nombre pequeño de Kampuss en la parte superior izquierda de la cabecera. */
 .cab-contenido .marca-mini { position: absolute; top: clamp(8px, 2vw, 18px); left: 0; font-family: var(--cursiva); font-size: 2.1rem; color: var(--crema); line-height: 1; }
-/* El boton redondo que muestra en que espacio estoy (al hacer clic, se cambia de espacio) */
+
+/* Da formato al boton que muestra el espacio actual y permite cambiar de espacio. */
 .chip-espacio { justify-self: start; display: inline-flex; align-items: center; gap: 10px; font: inherit; text-align: left; cursor: pointer; background: var(--papel); border: 1.5px solid var(--borde); border-radius: 999px; padding: 5px 16px 5px 6px; box-shadow: 0 3px 0 var(--oro-suave); max-width: 100%; color: var(--tinta); }
-/* Al pasar el mouse, el borde se pone verde oliva */
+
+/* Resalta el borde del boton del espacio cuando se pasa el cursor. */
 .chip-espacio:hover { border-color: var(--oliva); }
-/* El circulo con la letra inicial del espacio */
+
+/* Crea el circulo con la inicial del grupo o semillero seleccionado. */
 .chip-icono { width: 34px; height: 34px; border-radius: 50%; background: var(--oliva); color: var(--crema); display: grid; place-items: center; font-weight: 700; flex: none; }
-/* El texto del boton de espacio: una linea pequena y el nombre debajo */
+
+/* Organiza el tipo de espacio y su nombre en dos lineas. */
 .chip-texto { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
-/* La linea pequena (el tipo de espacio) */
+
+/* Da formato al texto pequeño que indica si se trata de un grupo o un semillero. */
 .chip-texto small { color: var(--tinta-suave); font-size: .75rem; }
-/* El nombre del espacio; si es muy largo, se corta con tres puntos */
+
+/* Muestra el nombre del espacio en una sola linea y lo corta si es demasiado largo. */
 .chip-texto b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
-/* El titulo de la seccion que estoy viendo, en cursiva */
+
+/* Da formato al titulo de la seccion que se encuentra abierta en el panel. */
 .titulo-seccion { font-family: var(--cursiva); font-size: clamp(2.6rem, 6vw, 3.6rem); color: var(--oliva-oscuro); text-align: center; line-height: 1; }
-/* Mi nombre y mi circulo con iniciales, a la derecha */
+
+/* Organiza los datos de la persona en la parte derecha de la cabecera. */
 .yo { justify-self: end; display: flex; align-items: center; gap: 10px; }
-/* El circulo dorado con mis iniciales */
+
+/* Crea el circulo dorado donde se muestran las iniciales de la persona. */
 .avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--oro); color: var(--oliva-oscuro); font-weight: 700; display: grid; place-items: center; border: 2px solid var(--papel); }
-/* Mi nombre y mi rol, uno encima del otro */
+
+/* Organiza el nombre y el rol de la persona uno debajo del otro. */
 .yo-datos { display: flex; flex-direction: column; line-height: 1.15; text-align: right; }
-/* Mi rol, en gris */
+
+/* Muestra el rol con un color mas suave para diferenciarlo del nombre. */
 .yo-datos small { color: var(--tinta-suave); }
 
-/* El menu de pestanas: una barra redonda que se desliza hacia los lados si no cabe (sin mostrar la barra de desplazamiento) */
+/* ---------- Menu de secciones ---------- */
+/* Organiza las pestañas del panel en una barra horizontal que permite desplazarse si no caben todas. */
 .menu { display: flex; gap: 6px; overflow-x: auto; margin: 6px clamp(14px, 4vw, 40px) 0; padding: 6px; background: var(--papel); border: 1.5px solid var(--borde); border-radius: 999px; box-shadow: 0 3px 0 var(--oro-suave); scrollbar-width: none; }
-/* Esconde la barra de desplazamiento en Chrome, Edge y Safari */
+
+/* Oculta la barra de desplazamiento en Chrome, Edge y Safari. */
 .menu::-webkit-scrollbar { display: none; }
-/* Cada pestana del menu */
+
+/* Define la apariencia de cada pestaña del menu y permite que mantenga su tamaño. */
 .pestana { flex: none; display: inline-flex; align-items: center; gap: 8px; font: inherit; font-weight: 500; color: var(--tinta); background: transparent; border: 0; border-radius: 999px; padding: 8px 16px; cursor: pointer; }
-/* El icono de la pestana: se pinta con el color del texto, asi cambia de color junto con la pestana */
+
+/* Agrega un espacio para el icono de cada pestaña y utiliza el color del texto para mostrarlo. */
 .pestana::before { content: ''; width: 18px; height: 18px; background: currentColor; -webkit-mask: var(--icono) center / contain no-repeat; mask: var(--icono) center / contain no-repeat; }
-/* Pestana al pasar el mouse */
+
+/* Cambia el fondo de la pestaña cuando se pasa el cursor. */
 .pestana:hover { background: var(--beige); }
-/* La pestana donde estoy va en verde oliva */
+
+/* Resalta en verde oliva la pestaña de la seccion que esta abierta. */
 .pestana.activa { background: var(--oliva); color: var(--crema); }
-/* Icono de cada pestana: cada seccion tiene el suyo (casa, semilla, carpeta, libro, etc.) */
+
+/* Asigna el icono correspondiente a cada seccion del panel. */
 .pestana[data-vista="inicio"] { --icono: url(/vendor/iconos/house.svg); }
 .pestana[data-vista="semilleros"] { --icono: url(/vendor/iconos/sprout.svg); }
 .pestana[data-vista="proyectos"] { --icono: url(/vendor/iconos/folder-kanban.svg); }
@@ -197,80 +262,111 @@ textarea { resize: vertical; }
 .pestana[data-vista="bitacora"] { --icono: url(/vendor/iconos/history.svg); }
 .pestana[data-vista="admin"] { --icono: url(/vendor/iconos/settings.svg); }
 
-/* La zona principal donde se ve cada seccion: centrada y con un ancho maximo */
+/* ---------- Contenido de las secciones ---------- */
+/* Centra el contenido del panel y establece un ancho maximo para que no quede demasiado extendido. */
 .contenido { max-width: 1060px; margin: 0 auto; padding: 24px clamp(14px, 4vw, 40px) 60px; }
-/* Frase gris debajo del titulo de una seccion */
+
+/* Da formato al texto que aparece debajo del titulo de cada seccion. */
 .subtitulo { color: var(--tinta-suave); margin: 0 0 18px; }
-/* Subtitulos dentro de las secciones */
+
+/* Define el tamaño, color y espacio de los subtitulos que aparecen dentro del contenido. */
 .contenido h3 { font-size: 1.25rem; color: var(--oliva-oscuro); margin: 26px 0 8px; font-weight: 500; }
-/* La rayita dorada debajo de cada subtitulo */
+
+/* Agrega una pequeña linea dorada debajo de los subtitulos para decorar y separar las secciones. */
 .contenido h3::after, .hoja h3::after { content: ''; display: block; width: 38px; height: 3px; border-radius: 3px; background: var(--oro); margin-top: 4px; }
-/* Tarjeta blanca donde se junta un formulario o una tabla */
+
+/* Crea las tarjetas blancas que contienen formularios, tablas y otra informacion. */
 .tarjeta { background: var(--papel); border: 1.5px solid var(--borde); border-radius: 22px; padding: 6px 24px 22px; box-shadow: 0 4px 0 var(--oro-suave); margin: 14px 0; }
-/* El primer subtitulo de una tarjeta, con menos espacio arriba */
+
+/* Reduce el espacio superior del primer titulo que aparece dentro de una tarjeta. */
 .tarjeta > h3:first-child { margin-top: 14px; }
-/* Espacio al final de la pagina, donde van las olas de abajo */
+
+/* Reserva espacio al final de la pagina para las olas decorativas inferiores. */
 .pie-olas { position: relative; height: 90px; }
 
-/* Cifras */
-/* Las cuatro cifras de Inicio, una al lado de otra (o en filas si no caben) */
+/* ---------- Cifras de Inicio ---------- */
+/* Organiza las tarjetas con las cifras principales de Inicio en varias columnas. */
 .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin: 12px 0 22px; }
-/* Una cifra: tarjeta con el numero y su texto debajo */
+
+/* Da formato a cada tarjeta que contiene una cifra y su descripcion. */
 .cifra { background: var(--papel); border: 1.5px solid var(--borde); border-radius: 22px; padding: 16px 18px; box-shadow: 0 4px 0 var(--oro-suave); display: flex; flex-direction: column; }
-/* El numero grande */
+
+/* Muestra el numero principal con un tamaño grande y color verde oliva. */
 .cifra-numero { font-size: 2.5rem; font-weight: 700; color: var(--oliva); line-height: 1.1; }
-/* El texto que explica el numero */
+
+/* Da formato al texto que explica lo que representa cada cifra. */
 .cifra-texto { color: var(--tinta-suave); font-size: .95rem; }
-/* Si es una alerta, la tarjeta se pone amarilla */
+
+/* Cambia el fondo y el borde de las tarjetas que muestran una alerta. */
 .cifra.alerta { background: #fff3da; border-color: var(--oro); }
-/* y su numero va en color cafe amarillento */
+
+/* Resalta en un tono cafe el numero de las tarjetas de alerta. */
 .cifra.alerta .cifra-numero { color: #8a5a00; }
-/* Dos tarjetas lado a lado (la grafica y los pendientes) */
+
+/* Organiza en dos columnas la grafica y la lista de pendientes cuando hay espacio suficiente. */
 .dos-columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
-/* Caja de la grafica de productos: altura fija para que la grafica no crezca sin parar */
+
+/* Establece una altura fija para la zona de la grafica y evita que crezca demasiado. */
 .grafica { position: relative; height: 250px; }
-/* La lista de pendientes sin puntos */
+
+/* Quita los puntos y espacios que normalmente aparecen en las listas de pendientes. */
 #lista-pendientes { list-style: none; margin: 0; padding: 0; }
-/* Cada pendiente: titulo a la izquierda, dias a la derecha y una linea de puntitos debajo */
+
+/* Organiza cada pendiente con su nombre a la izquierda y los dias a la derecha. */
 #lista-pendientes li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px dashed var(--borde); }
-/* Los dias que lleva pendiente */
+
+/* Mantiene los dias pendientes en una sola linea. */
 .dias { color: var(--tinta-suave); white-space: nowrap; }
-/* Si pasan de 15 dias, se pintan de rojo */
+
+/* Resalta en rojo los pendientes que llevan mas de 15 dias. */
 .dias.tarde { color: var(--error); font-weight: 500; }
-/* Mensaje cuando no hay nada que mostrar */
+
+/* Da formato a los mensajes que aparecen cuando una lista o tabla no tiene informacion. */
 .vacio { color: var(--tinta-suave); font-style: italic; margin: 10px 0; }
 
-/* Tablas */
-/* La caja que envuelve cada tabla: si la tabla es muy ancha, se desliza hacia los lados */
+/* ---------- Tablas ---------- */
+/* Permite desplazarse horizontalmente cuando una tabla tiene mas columnas de las que caben en pantalla. */
 .envoltura { overflow-x: auto; margin-top: 8px; border-radius: 14px; border: 1.5px solid var(--borde); background: #fff; }
-/* La tabla */
+
+/* Define el ancho y la distribucion de las tablas. */
 .tabla { width: 100%; border-collapse: collapse; font-size: .95rem; }
-/* Las celdas de titulo (la primera fila) */
+
+/* Da formato a los encabezados de las tablas, diferenciandolos del resto de las filas. */
 .tabla th { text-align: left; background: var(--beige); color: var(--oliva-oscuro); font-weight: 500; padding: 9px 14px; white-space: nowrap; }
-/* Las celdas normales, con una linea fina arriba */
+
+/* Define el espacio interno y los bordes de las celdas que contienen los datos. */
 .tabla td { padding: 9px 14px; border-top: 1px solid #efe7c9; vertical-align: top; }
-/* Al pasar el mouse por una fila, se resalta */
+
+/* Cambia suavemente el fondo de una fila cuando se pasa el cursor sobre ella. */
 .tabla tr:hover td { background: #fffaea; }
 
-/* Tarjetas de semilleros y codigo */
-/* Filas de tarjetas (las usan los semilleros) */
+/* ---------- Tarjetas de semilleros y miembros ---------- */
+/* Organiza las tarjetas de semilleros en varias columnas segun el espacio disponible. */
 .rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-top: 12px; }
-/* La caja amarilla del codigo para unirse al espacio */
+
+/* Da formato al bloque donde se muestra el codigo para unirse a un espacio. */
 .codigo { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; background: #fff3cf; border: 1.5px dashed var(--oro); border-radius: 16px; padding: 12px 16px; margin: 10px 0; }
-/* El codigo, en letras grandes y separadas */
+
+/* Resalta el codigo de union con letras grandes y separadas. */
 .codigo b { font-size: 1.7rem; letter-spacing: .15em; color: var(--oliva-oscuro); }
-/* Cada fila de la lista de miembros */
+
+/* Organiza la informacion de cada integrante y los controles que aparecen en su fila. */
 .miembro-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px dashed var(--borde); }
-/* El nombre de la persona ocupa el espacio que sobra */
+
+/* Permite que el nombre del integrante ocupe el espacio disponible en la fila. */
 .miembro-fila .quien { flex: 1 1 200px; }
-/* El selector de papel de cada miembro, sin ocupar todo el ancho */
+
+/* Ajusta el tamaño de las listas desplegables que permiten cambiar el papel de cada integrante. */
 .miembro-fila select { width: auto; padding: 5px 10px; }
-/* Los bloques que se abren y se cierran al hacer clic (details) */
+
+/* Agrega espacio entre los bloques desplegables y los elementos anteriores. */
 details.desplegable { margin-top: 16px; }
-/* El texto en el que se hace clic para abrir */
+
+/* Indica que el titulo del bloque se puede seleccionar para mostrar u ocultar su contenido. */
 details.desplegable summary { cursor: pointer; font-weight: 500; color: var(--oliva); padding: 6px 0; }
 
-/* Pantallas angostas (celular): se reacomoda la parte de arriba, se esconde lo que estorba y se achican los botones */
+/* ---------- Adaptacion a celulares ---------- */
+/* Ajusta la cabecera, los textos y los botones para que el panel se vea mejor en pantallas pequeñas. */
 @media (max-width: 760px) {
   .cab-contenido { grid-template-columns: 1fr auto; }
   .cab-contenido .marca-mini { display: none; }
@@ -282,24 +378,48 @@ details.desplegable summary { cursor: pointer; font-weight: 500; color: var(--ol
   .chip-texto b { max-width: 150px; }
   .boton, .boton-claro { padding-inline: 22px; }
 }
-/* Si la persona pidio menos movimiento en su sistema, se quitan las animaciones */
+
+/* Si el dispositivo tiene activada la opcion de reducir movimiento, elimina las transiciones y animaciones. */
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
-/* Boton que se ve como un enlace (por ejemplo "Olvidaste tu clave") */
+/* ---------- Elementos adicionales ---------- */
+/* Da apariencia de enlace a los botones que realizan acciones secundarias, como recuperar la contraseña. */
 .enlace { background: none; border: 0; padding: 0; margin-top: 12px; color: var(--oliva); font: inherit; font-size: 0.95rem; text-decoration: underline; cursor: pointer; }
+
+/* Quita el subrayado del enlace cuando se pasa el cursor sobre el. */
 .enlace:hover { text-decoration: none; }
-/* ---------- Pantalla de entrada compacta (entrar y registrarme) ---------- */
-/* El formulario va arriba y se ve completo sin bajar la pagina; la info queda debajo.
-   Las medidas usan vh (el porcentaje de la altura de la ventana) para que quepa tambien en portatiles. */
+
+/* ---------- Pantalla de entrada compacta ---------- */
+/* Ajusta la pantalla de inicio de sesion y registro para aprovechar mejor la altura de la ventana.
+   Se busca que el formulario y la informacion principal se vean sin tener que desplazarse demasiado. */
 #vista-auth { justify-content: flex-start; padding-top: clamp(92px, 15vh, 150px); padding-bottom: 70px; }
+
+/* Reduce la altura de las olas decorativas en la pantalla de entrada. */
 #vista-auth .olas { height: clamp(80px, 13vh, 150px); }
+
+/* Ajusta el tamaño de las olas de la parte inferior. */
 #vista-auth .olas.abajo { height: clamp(50px, 8vh, 90px); }
+
+/* Reduce el tamaño del nombre Kampuss para que se acomode mejor en esta pantalla. */
 #vista-auth .marca { font-size: clamp(2.8rem, 8vh, 4.2rem); }
+
+/* Ajusta el espacio y el tamaño de la tarjeta donde aparecen los formularios. */
 #vista-auth .hoja { margin-top: 8px; padding: 4px 24px 18px; }
+
+/* Reduce el espacio del selector entre entrar y registrarse. */
 #vista-auth .conmutador { margin: 12px 0 0; }
+
+/* Disminuye los espacios de las etiquetas para que el formulario sea mas compacto. */
 #vista-auth label { margin: 8px 0 4px; }
+
+/* Ajusta el espacio y el tamaño del texto que aparece debajo del formulario. */
 #vista-auth .lema { margin: 18px 0 0; font-size: 0.95rem; }
-/* Nombre y apellido siempre lado a lado en el registro, para ahorrar altura */
+
+/* Mantiene los campos de nombre y apellido uno al lado del otro durante el registro. */
 #vista-auth .fila { grid-template-columns: 1fr 1fr; gap: 0 12px; }
+
+/* Reduce el espacio que ocupa el mensaje de aviso en la pantalla de entrada. */
 #vista-auth .aviso { margin: 6px 0 0; }
+
+/* Ajusta el espacio superior del enlace para recuperar la contraseña. */
 #vista-auth .enlace { margin-top: 4px; }
