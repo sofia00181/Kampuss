@@ -1,19 +1,23 @@
-// routes/grupos.js - los grupos donde estoy (la administradora ve todos).
-// Crear un grupo ya no se hace aqui: se hace en /api/espacios (crear espacio de tipo grupo).
-// Router crea el grupo de rutas; query habla con la base; las otras dos son el control de sesion y de errores
+
+// grupos.js - muestra los grupos de investigacion a los que pertenezco.
+// La administradora puede ver todos los grupos.
+// La creacion de grupos se realiza desde /api/espacios.
 import { Router } from 'express';
 import { query } from '../db.js';
 import { requiereLogin } from '../middleware/auth.js';
 import { responderError } from '../errores.js';
 
 const router = Router();
-// Todas las rutas de este archivo exigen haber iniciado sesion
+
+// Para consultar los grupos, primero debo haber iniciado sesion.
 router.use(requiereLogin);
 
-// GET /api/grupos
+// GET /api/grupos -> muestra los grupos disponibles para el usuario.
 router.get('/', async (req, res) => {
   try {
-    // Une cada grupo con su linea y deja solo los grupos donde soy miembro activo (la administradora ve todos)
+    // Busca los grupos y el nombre de la linea de investigacion a la que pertenecen.
+    // Solo muestra los grupos donde tengo una membresia activa,
+    // excepto si soy administradora, porque puedo verlos todos.
     const { rows } = await query(
       `SELECT g.id, g.nombre, l.nombre AS linea
          FROM grupo_investigacion g
@@ -22,16 +26,17 @@ router.get('/', async (req, res) => {
                 SELECT 1 FROM espacio e JOIN membresia m ON m.espacio_id = e.id
                  WHERE e.grupo_id = g.id AND e.activo AND m.usuario_id = $1 AND m.activo)
         ORDER BY g.nombre`,
-      // $1 es mi id y $2 dice si soy administradora (true o false)
+      // $1 es el id del usuario y $2 indica si tiene el rol de administradora.
       [req.usuario.id, req.usuario.rol === 'administrador']
     );
-    // Devuelve la lista de grupos a la pagina
+
+    // Devuelve los grupos encontrados para mostrarlos en la pagina.
     res.json(rows);
   } catch (e) {
-    // Cualquier error de la base se traduce a un mensaje claro
+    // Si ocurre un error al consultar la base de datos, lo maneja esta funcion.
     responderError(e, res);
   }
 });
 
-// Exporta el router para que server.js lo use
+// Exporta las rutas para que server.js pueda utilizarlas.
 export default router;
