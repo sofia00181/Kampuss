@@ -1,5 +1,7 @@
 -- =====================================================================
--- Kampuss - Modelo REDUCIDO
+-- Kampuss - modelo de la base de datos (PostgreSQL): tablas, indices, reglas, disparadores y datos iniciales.
+-- Convenciones: las tablas de negocio no se borran, se inactivan (activo = false, guardando quien y cuando);
+-- las llaves foraneas (REFERENCES) impiden apuntar a filas que no existen y las reglas CHECK validan el formato de los datos.
 -- =====================================================================
 
 -- 1. rol: Los cuatro roles con su nivel.
@@ -40,6 +42,7 @@ CREATE TABLE usuario (
   activo boolean NOT NULL default true,
   inactivado_por integer REFERENCES usuario(id),
   fecha_inactivacion timestamptz,
+  -- El correo se guarda en minusculas y sin espacios, y debe tener la forma algo@algo.algo.
   CONSTRAINT ck_usuario_email CHECK (email = lower(btrim(email)) AND email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'),
   CONSTRAINT ck_usuario_orcid CHECK (orcid IS NULL OR orcid ~ '^[0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9X]$'),
   CONSTRAINT ck_usuario_enlace_cvlac CHECK (enlace_cvlac IS NULL OR enlace_cvlac ~ '^https?://'),
@@ -55,6 +58,7 @@ CREATE TABLE token_recuperacion (
   expira_en timestamptz NOT NULL,
   usado boolean NOT NULL default false,
   fecha_creacion timestamptz NOT NULL default now(),
+  -- La fecha de vencimiento debe ser posterior a la de creacion.
   CONSTRAINT ck_token_vigencia CHECK (expira_en > fecha_creacion)
 );
 
@@ -107,6 +111,7 @@ CREATE TABLE semillero_integrante (
   fecha_inactivacion timestamptz,
   CONSTRAINT uq_sem_integrante UNIQUE (semillero_id, usuario_id),
   CONSTRAINT ck_sem_integrante_rol CHECK (rol_semillero IN ('lider','dinamizador','integrante','apoyo')),
+  -- Quien tiene el papel de lider debe estar activo.
   CONSTRAINT ck_sem_integrante_lider_activo CHECK (rol_semillero <> 'lider' OR activo),
   CONSTRAINT ck_sem_integrante_inactivacion CHECK (activo OR (inactivado_por IS NOT NULL AND fecha_inactivacion IS NOT NULL))
 );
@@ -142,11 +147,12 @@ CREATE TABLE proyecto_integrante (
   fecha_inactivacion timestamptz,
   CONSTRAINT uq_integrante_proyecto_usuario UNIQUE (proyecto_id, usuario_id),
   CONSTRAINT ck_integrante_rol CHECK (rol IN ('responsable','coinvestigador')),
+  -- El responsable del proyecto debe estar activo.
   CONSTRAINT ck_integrante_responsable_activo CHECK (rol <> 'responsable' OR activo),
   CONSTRAINT ck_integrante_inactivacion CHECK (activo OR (inactivado_por IS NOT NULL AND fecha_inactivacion IS NOT NULL))
 );
 
--- 12. proyecto_semillero: NUEVA. Puente: que proyecto esta asignado a que semillero.
+-- 12. proyecto_semillero: tabla puente: que proyecto esta asignado a que semillero (un proyecto puede estar en varios semilleros y un semillero puede tener varios proyectos).
 CREATE TABLE proyecto_semillero (
   id integer generated always as identity PRIMARY KEY,
   proyecto_id integer NOT NULL REFERENCES proyecto_investigacion(id),
@@ -234,11 +240,16 @@ CREATE TABLE producto_investigacion (
   fecha_inactivacion timestamptz,
   CONSTRAINT ck_producto_titulo CHECK (btrim(titulo) <> ''),
   CONSTRAINT ck_producto_enlace CHECK (enlace_producto IS NULL OR enlace_producto ~ '^https?://'),
+  -- El DOI empieza por 10. seguido de 4 a 9 digitos, una barra y texto sin espacios.
   CONSTRAINT ck_producto_doi CHECK (doi IS NULL OR doi ~ '^10\.[0-9]{4,9}/[^[:space:]]+$'),
+  -- El ISSN son 4 digitos, un guion, 3 digitos y un ultimo digito o X.
   CONSTRAINT ck_producto_issn CHECK (issn IS NULL OR issn ~ '^[0-9]{4}-[0-9]{3}[0-9X]$'),
   CONSTRAINT ck_producto_estado CHECK (estado IN ('borrador','en_validacion','devuelto','validado')),
+  -- Si el producto ya salio de borrador, debe tener la ronda de validacion (1 o mas), quien lo envio y cuando.
   CONSTRAINT ck_producto_envio CHECK (estado = 'borrador' OR (ronda_validacion >= 1 AND enviado_por IS NOT NULL AND fecha_envio_validacion IS NOT NULL)),
+  -- Un producto validado exige quien lo valido y cuando; en cualquier otro estado esos dos datos deben estar vacios.
   CONSTRAINT ck_producto_validacion CHECK ((estado = 'validado' AND validado_por IS NOT NULL AND fecha_validacion IS NOT NULL) OR (estado <> 'validado' AND validado_por IS NULL AND fecha_validacion IS NULL)),
+  -- Solo un producto validado puede marcarse como registrado en GrupLAC, con su fecha y quien lo registro.
   CONSTRAINT ck_producto_gruplac CHECK (NOT registrado_gruplac OR (estado = 'validado' AND fecha_gruplac IS NOT NULL AND registrado_gruplac_por IS NOT NULL)),
   CONSTRAINT ck_producto_inactivacion CHECK (activo OR (inactivado_por IS NOT NULL AND fecha_inactivacion IS NOT NULL))
 );
@@ -254,6 +265,7 @@ CREATE TABLE producto_autor (
   inactivado_por integer REFERENCES usuario(id),
   fecha_inactivacion timestamptz,
   CONSTRAINT uq_autor_producto_usuario UNIQUE (producto_id, usuario_id),
+  -- Si el autor ya cargo el producto al CvLAC (registrado_cvlac), debe tener la fecha en que lo cargo.
   CONSTRAINT ck_autor_cvlac CHECK (NOT registrado_cvlac OR fecha_cvlac IS NOT NULL),
   CONSTRAINT ck_autor_inactivacion CHECK (activo OR (inactivado_por IS NOT NULL AND fecha_inactivacion IS NOT NULL))
 );
@@ -272,6 +284,7 @@ CREATE TABLE evidencia (
   activo boolean NOT NULL default true,
   inactivado_por integer REFERENCES usuario(id),
   fecha_inactivacion timestamptz,
+  -- num_nonnulls cuenta cuantas de las tres columnas tienen valor: debe ser exactamente una (la evidencia es de un producto, de un semillero o de un grupo).
   CONSTRAINT ck_evidencia_un_destino CHECK (num_nonnulls(producto_id, semillero_id, grupo_id) = 1),
   CONSTRAINT ck_evidencia_nombre CHECK (length(btrim(nombre)) >= 3),
   CONSTRAINT ck_evidencia_archivo_o_enlace CHECK (archivo IS NOT NULL OR enlace_externo IS NOT NULL),
@@ -295,17 +308,23 @@ CREATE TABLE bitacora (
 -- INDICES
 -- ---------------------------------------------------------------------
 
+-- Un indice acelera las consultas que buscan, unen u ordenan por esa columna. Los indices UNIQUE ademas impiden valores repetidos.
 CREATE INDEX idx_usuario_rol ON usuario (rol_id);
 CREATE INDEX idx_token_usuario ON token_recuperacion (usuario_id);
+-- lower(nombre) hace que el nombre sea unico sin importar mayusculas: en toda la tabla para las lineas, dentro de la linea para los grupos y dentro del grupo para los semilleros.
+-- Un semillero sin grupo (grupo_id vacio) no se compara con otros: PostgreSQL trata cada valor vacio (NULL) como distinto.
 CREATE UNIQUE INDEX uq_linea_nombre ON linea_investigacion (lower(nombre));
 CREATE UNIQUE INDEX uq_grupo_nombre_linea ON grupo_investigacion (linea_id, lower(nombre));
 CREATE UNIQUE INDEX uq_semillero_nombre_grupo ON semillero (grupo_id, lower(nombre));
+-- Indices unicos parciales (WHERE): solo cuentan las filas que cumplen la condicion. Un semillero tiene un solo lider activo.
 CREATE UNIQUE INDEX uq_un_lider_activo ON semillero_integrante (semillero_id) WHERE rol_semillero = 'lider' AND activo;
 CREATE INDEX idx_sem_integrante_usuario ON semillero_integrante (usuario_id);
 CREATE INDEX idx_proyecto_grupo ON proyecto_investigacion (grupo_id);
 CREATE INDEX idx_proyecto_responsable ON proyecto_investigacion (usuario_id);
+-- Un proyecto tiene un solo responsable activo.
 CREATE UNIQUE INDEX uq_un_responsable_activo ON proyecto_integrante (proyecto_id) WHERE rol = 'responsable' AND activo;
 CREATE INDEX idx_integrante_usuario ON proyecto_integrante (usuario_id);
+-- Un proyecto no se puede asignar dos veces al mismo semillero mientras la asignacion este activa.
 CREATE UNIQUE INDEX uq_proyecto_semillero_activo ON proyecto_semillero (proyecto_id, semillero_id) WHERE activo;
 CREATE INDEX idx_proy_sem_semillero ON proyecto_semillero (semillero_id);
 CREATE INDEX idx_vinculacion_usuario ON vinculacion_gruplac (usuario_id);
@@ -314,15 +333,19 @@ CREATE INDEX idx_producto_semillero ON producto_investigacion (semillero_id, est
 CREATE INDEX idx_producto_proyecto ON producto_investigacion (proyecto_id);
 CREATE INDEX idx_producto_tipologia ON producto_investigacion (tipologia_id);
 CREATE INDEX idx_autor_usuario ON producto_autor (usuario_id);
+-- Indices parciales: solo guardan las filas donde la columna tiene valor, porque cada evidencia pertenece a una sola de las tres cosas (producto, semillero o grupo).
 CREATE INDEX idx_evidencia_producto ON evidencia (producto_id) WHERE producto_id IS NOT NULL;
 CREATE INDEX idx_evidencia_semillero ON evidencia (semillero_id) WHERE semillero_id IS NOT NULL;
 CREATE INDEX idx_evidencia_grupo ON evidencia (grupo_id) WHERE grupo_id IS NOT NULL;
+-- fecha DESC deja las fechas ordenadas de la mas reciente a la mas antigua.
 CREATE INDEX idx_bitacora_fecha ON bitacora (fecha DESC);
 CREATE INDEX idx_bitacora_usuario ON bitacora (usuario_id);
 CREATE INDEX idx_bitacora_accion ON bitacora (accion);
 
 -- ---------------------------------------------------------------------
 -- BITACORA DE SOLO LECTURA: no se puede modificar ni borrar.
+-- Un disparador (trigger) corre antes de cada UPDATE o DELETE sobre bitacora y lanza un error, asi que solo se pueden agregar filas (INSERT).
+-- TG_OP dice cual operacion se intento.
 -- ---------------------------------------------------------------------
 CREATE FUNCTION bitacora_solo_insercion() RETURNS trigger
 LANGUAGE plpgsql AS $$
@@ -336,10 +359,11 @@ CREATE TRIGGER trg_bitacora_solo_insercion
   FOR EACH ROW EXECUTE FUNCTION bitacora_solo_insercion();
 
 -- ---------------------------------------------------------------------
--- NADA SE BORRA, SE INACTIVA (ajuste 2 del profe, nota 4)
--- Un solo disparador general para las tablas de negocio. Por confirmar con
--- el profe: si debe BLOQUEAR el borrado (como esta aqui) o convertirlo en
--- inactivacion automatica. token_recuperacion y bitacora quedan fuera.
+-- NADA SE BORRA, SE INACTIVA
+-- Un solo disparador general (impedir_borrado) para las tablas de negocio: si alguien intenta un DELETE,
+-- la base lo bloquea con un error en vez de borrar la fila; para quitar algo se pone activo = false.
+-- TG_TABLE_NAME es el nombre de la tabla donde se intento borrar.
+-- token_recuperacion y bitacora quedan fuera: los tokens se limpian con limpiar_tokens() y la bitacora tiene su propio disparador.
 -- ---------------------------------------------------------------------
 CREATE FUNCTION impedir_borrado() RETURNS trigger
 LANGUAGE plpgsql AS $$
@@ -384,10 +408,10 @@ CREATE TRIGGER trg_evidencia_no_borrar BEFORE DELETE ON evidencia
   FOR EACH ROW EXECUTE FUNCTION impedir_borrado();
 
 -- ---------------------------------------------------------------------
--- LIMPIEZA DE TOKENS (ajuste 1 del profe, nota 3)
+-- LIMPIEZA DE TOKENS
 -- Unica excepcion a "nada se borra": los tokens no son datos del negocio.
 -- Borra los tokens vencidos o ya usados y devuelve cuantos borro.
--- Por confirmar donde se programa: en Supabase (pg_cron) o en Express.
+-- server.js la llama cuando se enciende el servidor y despues cada 6 horas.
 -- ---------------------------------------------------------------------
 CREATE FUNCTION limpiar_tokens() RETURNS integer
 LANGUAGE plpgsql AS $$
@@ -400,7 +424,8 @@ END;
 $$;
 
 -- ---------------------------------------------------------------------
--- SEGURIDAD (RLS sin politicas, igual que el modelo completo)
+-- SEGURIDAD: RLS (Row Level Security, seguridad por fila) activado sin politicas.
+-- Con RLS activo y sin politicas, un rol comun no puede leer ni cambiar filas; el dueno de la tabla y el superusuario si pasan.
 -- ---------------------------------------------------------------------
 ALTER TABLE rol ENABLE ROW LEVEL SECURITY;
 ALTER TABLE permiso ENABLE ROW LEVEL SECURITY;
@@ -423,7 +448,8 @@ ALTER TABLE evidencia ENABLE ROW LEVEL SECURITY;
 ALTER TABLE bitacora ENABLE ROW LEVEL SECURITY;
 
 -- ---------------------------------------------------------------------
--- DATOS INICIALES
+-- DATOS INICIALES: roles, permisos y tipologias que Kampuss necesita desde el primer dia.
+-- db/datos_iniciales.sql carga los mismos datos y ademas agrega el permiso crear_grupos.
 -- ---------------------------------------------------------------------
 INSERT INTO rol (nombre, descripcion, nivel) VALUES
   ('estudiante',    'Estudiante semillerista. Es el rol por defecto de quien se registra solo.', 1),
