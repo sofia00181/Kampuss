@@ -1,13 +1,18 @@
-// server.js - arranque de Kampuss
-// express es el programa que recibe las peticiones del navegador y las responde
+// server.js - Archivo principal que inicia el servidor de Kampuss.
+
+// Express permite crear el servidor y recibir las peticiones que llegan desde el navegador.
 import express from 'express';
-// dotenv lee el archivo .env (clave secreta, datos de la base) y los deja disponibles en process.env
+
+// dotenv permite cargar las variables de configuración del archivo .env.
 import dotenv from 'dotenv';
+
 import path from 'path';
 import { fileURLToPath } from 'url';
-// query habla con la base de datos
+
+// Importa la función que permite ejecutar consultas en PostgreSQL.
 import { query } from './db.js';
-// Cada router agrupa las rutas de un tema (roles, login, usuarios, etc.); cada archivo esta en la carpeta routes
+
+// Importa los routers que organizan las rutas de cada módulo de Kampuss.
 import rolesRouter from './routes/roles.js';
 import authRouter from './routes/auth.js';
 import usuariosRouter from './routes/usuarios.js';
@@ -21,30 +26,38 @@ import perfilRouter from './routes/perfil.js';
 import evidenciasRouter from './routes/evidencias.js';
 import bitacoraRouter from './routes/bitacora.js';
 import resumenRouter from './routes/resumen.js';
-// enviarAvisosCvlac manda los correos de productos pendientes en el CvLAC
+
+// Importa la función encargada de enviar los avisos de CvLAC por correo.
 import { enviarAvisosCvlac } from './avisos.js';
 
-// Carga el .env (quiet: true evita mensajes de aviso en la consola)
+// Carga las variables de configuración del archivo .env.
+// quiet: true evita mostrar mensajes de aviso en la consola.
 dotenv.config({ quiet: true });
-// __dirname es la carpeta donde esta este archivo (en este tipo de modulos hay que calcularla)
+
+// Obtiene la ubicación de la carpeta donde se encuentra este archivo.
+// Se calcula porque estamos trabajando con módulos de JavaScript.
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-// app es el servidor; PORT es el puerto: el del .env o, si no hay, el 4000
+
+// Crea la aplicación de Express y define el puerto donde funcionará el servidor.
+// Si no hay un puerto configurado en .env, utiliza el 4000.
 const app = express();
 const PORT = process.env.PORT || 4000;
 
-// Permite leer JSON en las peticiones (lo usamos en el login)
+// Permite que el servidor reciba y procese información enviada en formato JSON.
 app.use(express.json());
 
-// La interfaz (HTML, CSS, JS) vive en la carpeta public y este mismo servidor la entrega
+// Permite entregar los archivos de la interfaz, como HTML, CSS y JavaScript,
+// que se encuentran en la carpeta public.
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
-// Las librerias instaladas con npm (letras, iconos y graficas) se entregan desde este mismo servidor,
-// asi la pagina funciona sin internet. Solo se publican las carpetas que hacen falta.
+// Publica las librerías instaladas con npm que necesita la interfaz.
+// De esta manera, el navegador puede acceder a ellas desde el mismo servidor.
 app.use('/vendor/fuentes', express.static(path.join(__dirname, 'node_modules', '@fontsource')));
 app.use('/vendor/iconos', express.static(path.join(__dirname, 'node_modules', 'lucide-static', 'icons')));
 app.use('/vendor/chartjs', express.static(path.join(__dirname, 'node_modules', 'chart.js', 'dist')));
 
-// Aqui se conecta cada router con su direccion: todo lo que empiece por /api/auth lo atiende authRouter, y asi
+// Conecta cada grupo de rutas con su dirección dentro de la API.
+// Cada router se encarga de atender las solicitudes de su respectivo módulo.
 app.use('/api/roles', rolesRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/usuarios', usuariosRouter);
@@ -59,41 +72,54 @@ app.use('/api/evidencias', evidenciasRouter);
 app.use('/api/bitacora', bitacoraRouter);
 app.use('/api/resumen', resumenRouter);
 
-// Prueba rapida de que el servidor esta vivo
+// Crea una ruta sencilla para comprobar que el servidor está funcionando.
 app.get('/ping', (req, res) => res.json({ ok: true }));
 
-// Limpieza de tokens de recuperacion vencidos o usados (nota 3 del profe).
-// limpiar_tokens() es una funcion de la base de datos: borra esos tokens y devuelve cuantos borro.
-// Es la unica excepcion a "nada se borra": un token vencido no es informacion del negocio.
+// Limpia los tokens de recuperación que ya vencieron o fueron utilizados.
+// Esta tarea se realiza mediante una función definida en PostgreSQL.
 async function limpiarTokens() {
   try {
-    // Pide a la base que haga la limpieza; borrados es el numero de tokens eliminados
+    // Ejecuta la función de limpieza en la base de datos
+    // y obtiene la cantidad de tokens que fueron eliminados.
     const { rows } = await query('SELECT limpiar_tokens() AS borrados');
-    // Solo avisa en la consola si realmente borro alguno
+
+    // Muestra un mensaje en la consola únicamente si se eliminó algún token.
     if (rows[0].borrados > 0) console.log(`Tokens vencidos borrados: ${rows[0].borrados}`);
   } catch (e) {
-    // Si falla, solo se anota en la consola: el servidor sigue funcionando
+    // Si ocurre un problema durante la limpieza, lo registra en la consola.
+    // El servidor continúa funcionando.
     console.error('No se pudo limpiar los tokens:', e.message);
   }
 }
 
-// Avisos por correo de productos pendientes en el CvLAC (se calculan en avisos.js).
+// Ejecuta el proceso de envío de avisos por correo sobre productos pendientes de CvLAC.
 async function correrAvisos() {
   try {
-    // n es el numero de correos enviados
+    // Ejecuta el envío de avisos y obtiene la cantidad de correos enviados.
     const n = await enviarAvisosCvlac();
+
+    // Informa en la consola si se enviaron correos.
     if (n > 0) console.log(`Avisos de CvLAC enviados: ${n}`);
   } catch (e) {
-    // Si falla, solo se anota en la consola: el servidor sigue funcionando
+    // Si ocurre un problema con el envío, lo registra en la consola.
+    // Esto evita que el error interrumpa el funcionamiento del servidor.
     console.error('No se pudieron enviar los avisos:', e.message);
   }
 }
 
-// Enciende el servidor y se queda esperando peticiones en el puerto elegido
+// Inicia el servidor y lo deja disponible para recibir solicitudes.
 app.listen(PORT, () => {
   console.log(`Kampuss corriendo en http://localhost:${PORT}`);
-  limpiarTokens(); // una vez al encender
-  setInterval(limpiarTokens, 6 * 60 * 60 * 1000); // y luego cada 6 horas
-  correrAvisos(); // una vez al encender
-  setInterval(correrAvisos, 24 * 60 * 60 * 1000); // y luego cada 24 horas
+
+  // Ejecuta la limpieza de tokens una vez cuando inicia el servidor.
+  limpiarTokens();
+
+  // Programa nuevas limpiezas cada 6 horas.
+  setInterval(limpiarTokens, 6 * 60 * 60 * 1000);
+
+  // Ejecuta el envío de avisos de CvLAC una vez cuando inicia el servidor.
+  correrAvisos();
+
+  // Programa el envío de nuevos avisos cada 24 horas.
+  setInterval(correrAvisos, 24 * 60 * 60 * 1000);
 });
